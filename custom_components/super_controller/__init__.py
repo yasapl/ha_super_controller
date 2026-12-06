@@ -1,4 +1,4 @@
-"""ControllerX-inspired remote mappings for Home Assistant."""
+"""Super Controller config entry lifecycle."""
 
 from __future__ import annotations
 
@@ -27,40 +27,40 @@ type SuperControllerEntry = ConfigEntry[RodretController]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) -> bool:
-    """Set up the remote once MQTT and Matter Level Control are available."""
+    """Connect the configured remote to its target light."""
     if not await mqtt.async_wait_for_mqtt_client(hass):
-        raise ConfigEntryNotReady("MQTT is unavailable")
-    if not all(
-        hass.services.has_service(MATTER_LEVEL, cmd) for cmd in ("move", "stop")
+        raise ConfigEntryNotReady("Waiting for the Home Assistant MQTT connection")
+    if not (
+        hass.services.has_service(MATTER_LEVEL, "move")
+        and hass.services.has_service(MATTER_LEVEL, "stop")
     ):
-        raise ConfigEntryNotReady("Set up Matter Level Control in Devices & services")
+        raise ConfigEntryNotReady("Waiting for Matter Level Control actions")
 
-    settings = {**entry.data, **entry.options}
-    light_id = settings[CONF_LIGHT]
-    targets: WeakValueDictionary[str, MatterLight] = hass.data.setdefault(
-        DOMAIN, WeakValueDictionary()
-    )
-    target = targets.get(light_id)
+    settings = entry.data | entry.options
+    light = settings[CONF_LIGHT]
+    lights = hass.data.get(DOMAIN)
+    if lights is None:
+        lights = hass.data[DOMAIN] = WeakValueDictionary[str, MatterLight]()
+    target = lights.get(light)
     if target is None:
-        target = targets[light_id] = MatterLight(hass, light_id)
+        target = lights[light] = MatterLight(hass, light)
 
-    controller = RodretController(
-        target,
-        int(settings.get(CONF_RATE, DEFAULT_RATE)),
-        int(settings.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)),
-        settings.get(CONF_OFF_OVERRIDE),
+    remote = RodretController(
+        entry_id=entry.entry_id,
+        target=target,
+        rate=int(settings.get(CONF_RATE, DEFAULT_RATE)),
+        max_hold=int(settings.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)),
+        off_override=settings.get(CONF_OFF_OVERRIDE),
     )
-    controller.unsubscribe = await mqtt.async_subscribe(
-        hass, entry.data[CONF_TOPIC], controller.async_message
-    )
-    entry.runtime_data = controller
+    await remote.async_subscribe(entry.data[CONF_TOPIC])
+    entry.runtime_data = remote
     entry.async_on_unload(
-        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, controller.async_close)
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, remote.async_close)
     )
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SuperControllerEntry) -> bool:
-    """Unsubscribe the remote and stop its active hold."""
+    """Disconnect a remote when it is removed, disabled or reloaded."""
     await entry.runtime_data.async_close()
     return True

@@ -1,4 +1,4 @@
-"""Translate RODRET MQTT actions and coordinate Matter dimming."""
+"""Handle IKEA RODRET gestures and native Matter light commands."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from homeassistant.components import mqtt
-from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
@@ -17,161 +16,189 @@ from .const import MATTER_LEVEL
 
 _LOGGER = logging.getLogger(__name__)
 
-DIRECTIONS = {"brightness_move_up": "up", "brightness_move_down": "down"}
-RODRET_ACTIONS = {*DIRECTIONS, "on", "off", "brightness_stop"}
+_TAPS = {"on": "turn_on", "off": "turn_off"}
+_HOLDS = {"brightness_move_up": "up", "brightness_move_down": "down"}
+_RELEASE = "brightness_stop"
+_STOP_RETRY_DELAY = 1
 
 
 @dataclass
-class Movement:
-    """A native movement and the timeout belonging to it."""
+class ActiveHold:
+    """Identify a hold even if a newer one starts before its timer runs."""
 
-    owner: RodretController
+    remote_id: str
     direction: str
-    timeout: asyncio.TimerHandle | None = None
+    timer: asyncio.TimerHandle | None = None
 
 
 class MatterLight:
-    """Serialize commands and track one active movement for a Matter light."""
+    """Coordinate multiple remotes addressing the same light."""
 
     def __init__(self, hass: HomeAssistant, entity_id: str) -> None:
         self.hass = hass
         self.entity_id = entity_id
         self.lock = asyncio.Lock()
-        self.movement: Movement | None = None
+        self._hold: ActiveHold | None = None
 
-    async def async_call(self, domain: str, action: str, **data: str | int) -> None:
-        """Call a Home Assistant action for this light."""
-        await self.hass.services.async_call(
-            domain,
-            action,
-            {ATTR_ENTITY_ID: self.entity_id, **data},
-            blocking=True,
-        )
-
-    async def async_start(self, owner: RodretController, direction: str) -> None:
-        """Start movement, stopping any previous gesture first."""
-        if self.movement is not None:
-            if (
-                self.movement.owner is owner
-                and self.movement.direction == direction
-                and self.movement.timeout is not None
-            ):
-                return
-            if not await self.async_stop():
+    async def async_handle(self, remote: RodretController, gesture: str) -> None:
+        """Serialize MQTT gestures and timeout callbacks for this light."""
+        async with self.lock:
+            if remote.closed:
                 return
 
-        movement = Movement(owner, direction)
-        self.movement = movement
-        movement.timeout = self.hass.loop.call_later(
-            owner.max_hold, self._schedule_timeout, movement
-        )
+            if gesture == _RELEASE:
+                await self._async_release(remote.entry_id)
+            elif gesture in _HOLDS:
+                await self._async_move(remote, _HOLDS[gesture])
+            elif await self._async_stop():
+                await self._async_tap(_TAPS[gesture], remote.off_override)
+
+    async def async_disconnect(self, remote_id: str) -> None:
+        """Stop a hold owned by a remote being unloaded."""
+        async with self.lock:
+            await self._async_release(remote_id)
+
+    async def _async_release(self, remote_id: str) -> None:
+        if self._hold is not None and self._hold.remote_id == remote_id:
+            await self._async_stop()
+
+    async def _async_move(self, remote: RodretController, direction: str) -> None:
+        hold = self._hold
+        if (
+            hold is not None
+            and hold.remote_id == remote.entry_id
+            and hold.direction == direction
+            and hold.timer is not None
+        ):
+            return
+        if not await self._async_stop():
+            return
+
+        hold = self._hold = ActiveHold(remote.entry_id, direction)
+        self._schedule_stop(hold, remote.max_hold)
         try:
-            await self.async_call(
-                MATTER_LEVEL, "move", direction=direction, rate=owner.rate
+            await self.hass.services.async_call(
+                MATTER_LEVEL,
+                "move",
+                {
+                    "entity_id": self.entity_id,
+                    "direction": direction,
+                    "rate": remote.rate,
+                },
+                blocking=True,
             )
-        except (HomeAssistantError, TimeoutError):
-            # A failed response can still mean the device received Move.
-            _LOGGER.exception("Could not start Matter dimming for %s", self.entity_id)
-            await self.async_stop()
+        except (HomeAssistantError, TimeoutError) as err:
+            _LOGGER.error("Move failed for %s: %s", self.entity_id, err)
+            # A device may have received Move even when its reply is lost.
+            await self._async_stop()
 
-    async def async_stop(self) -> bool:
-        """Stop the current movement, keeping its timeout if the call fails."""
-        if (movement := self.movement) is None:
+    async def _async_stop(self) -> bool:
+        hold = self._hold
+        if hold is None:
             return True
 
         try:
-            await self.async_call(MATTER_LEVEL, "stop")
-        except (HomeAssistantError, TimeoutError):
-            _LOGGER.exception("Could not stop Matter dimming for %s", self.entity_id)
+            await self.hass.services.async_call(
+                MATTER_LEVEL, "stop", {"entity_id": self.entity_id}, blocking=True
+            )
+        except (HomeAssistantError, TimeoutError) as err:
+            _LOGGER.warning("Stop failed for %s: %s", self.entity_id, err)
             return False
 
-        if movement.timeout is not None:
-            movement.timeout.cancel()
-        self.movement = None
+        if hold.timer is not None:
+            hold.timer.cancel()
+        self._hold = None
         return True
 
     @callback
-    def _schedule_timeout(self, movement: Movement) -> None:
-        """Queue a stop for this movement only."""
-        self.hass.async_create_task(
-            self._async_timeout(movement), f"Stop dimming {self.entity_id}"
-        )
+    def _schedule_stop(
+        self, hold: ActiveHold, delay: int, *, retry: bool = True
+    ) -> None:
+        @callback
+        def elapsed() -> None:
+            self.hass.async_create_task(
+                self._async_stop_if_current(hold, retry),
+                f"Super Controller hold timeout for {self.entity_id}",
+            )
 
-    async def _async_timeout(self, movement: Movement) -> None:
-        """Stop if the remote has not released this hold."""
+        hold.timer = self.hass.loop.call_later(delay, elapsed)
+
+    async def _async_stop_if_current(self, hold: ActiveHold, retry: bool) -> None:
         async with self.lock:
-            if self.movement is movement:
-                movement.timeout = None
-                await self.async_stop()
+            if self._hold is not hold:
+                return
+
+            hold.timer = None
+            if not await self._async_stop() and retry:
+                self._schedule_stop(hold, _STOP_RETRY_DELAY, retry=False)
+
+    async def _async_tap(self, service: str, off_override: str | None) -> None:
+        domain = "light"
+        target = self.entity_id
+        blocking = True
+        if service == "turn_off" and off_override:
+            target = off_override
+            domain = target.partition(".")[0]
+            service = "turn_on"
+            blocking = False
+
+        try:
+            await self.hass.services.async_call(
+                domain, service, {"entity_id": target}, blocking=blocking
+            )
+        except (HomeAssistantError, TimeoutError) as err:
+            _LOGGER.warning("%s.%s failed for %s: %s", domain, service, target, err)
 
 
 class RodretController:
-    """Listen to one RODRET's Zigbee2MQTT action messages."""
+    """A single MQTT device subscription and its configured mappings."""
 
     def __init__(
         self,
+        *,
+        entry_id: str,
         target: MatterLight,
         rate: int,
         max_hold: int,
         off_override: str | None,
     ) -> None:
+        self.entry_id = entry_id
         self.target = target
         self.rate = rate
         self.max_hold = max_hold
         self.off_override = off_override
-        self.unsubscribe: Callable[[], None] | None = None
         self.closed = False
+        self._unsubscribe: Callable[[], None] | None = None
+
+    async def async_subscribe(self, topic: str) -> None:
+        """Subscribe to the configured Zigbee2MQTT device topic."""
+        self._unsubscribe = await mqtt.async_subscribe(
+            self.target.hass, topic, self.async_message
+        )
 
     async def async_message(self, message: mqtt.ReceiveMessage) -> None:
-        """Handle a fresh MQTT action in arrival order."""
-        if message.retain or self.closed:
+        """Ignore retained state and process documented RODRET actions."""
+        if self.closed or message.retain:
             return
         try:
             payload = json.loads(message.payload)
         except (ValueError, TypeError):
             return
-        action = payload.get("action") if isinstance(payload, dict) else None
-        if not isinstance(action, str) or action not in RODRET_ACTIONS:
+        if not isinstance(payload, dict):
             return
 
-        target = self.target
-        async with target.lock:
-            if self.closed:
-                return
-            if action == "brightness_stop":
-                if target.movement is not None and target.movement.owner is self:
-                    await target.async_stop()
-            elif action in DIRECTIONS:
-                await target.async_start(self, DIRECTIONS[action])
-            elif await target.async_stop():
-                await self._async_tap(action)
-
-    async def _async_tap(self, action: str) -> None:
-        """Turn the light on or off, or launch the configured OFF action."""
-        try:
-            if action == "off" and self.off_override:
-                domain = self.off_override.split(".", 1)[0]
-                await self.target.hass.services.async_call(
-                    domain,
-                    SERVICE_TURN_ON,
-                    {ATTR_ENTITY_ID: self.off_override},
-                    blocking=False,
-                )
-                return
-            await self.target.async_call(
-                "light", SERVICE_TURN_ON if action == "on" else SERVICE_TURN_OFF
-            )
-        except (HomeAssistantError, TimeoutError):
-            _LOGGER.exception("Could not run RODRET %s action", action)
+        gesture = payload.get("action")
+        if isinstance(gesture, str) and (
+            gesture in _TAPS or gesture in _HOLDS or gesture == _RELEASE
+        ):
+            await self.target.async_handle(self, gesture)
 
     async def async_close(self, _event: Event | None = None) -> None:
-        """Remove the MQTT listener and stop movement we started."""
+        """Remove the subscription and stop movement started by this remote."""
         if self.closed:
             return
         self.closed = True
-        if self.unsubscribe is not None:
-            self.unsubscribe()
-        async with self.target.lock:
-            movement = self.target.movement
-            if movement is not None and movement.owner is self:
-                await self.target.async_stop()
+        if self._unsubscribe is not None:
+            self._unsubscribe()
+            self._unsubscribe = None
+        await self.target.async_disconnect(self.entry_id)

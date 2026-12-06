@@ -36,7 +36,8 @@ integration → Super Controller**. Enter the remote's Zigbee2MQTT device topic
 Start with the light on when testing hold-to-dim. The light performs the
 brightness change after receiving a native Move command. Super Controller
 sends a native Stop on release or after the configured timeout if the release
-is missed. The timeout defaults to 10 seconds.
+is missed. The timeout defaults to 10 seconds. If the timeout Stop fails,
+Super Controller retries it once after one second.
 
 In **Configure**, you can change the target light, movement rate, or timeout.
 Select a scene or script to run on an OFF tap, or clear that selection to
