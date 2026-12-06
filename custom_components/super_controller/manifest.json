@@ -1,0 +1,16 @@
+{
+  "domain": "super_controller",
+  "name": "Super Controller",
+  "codeowners": [
+    "@yasapl"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "matter_level",
+    "mqtt"
+  ],
+  "documentation": "https://github.com/yasapl/ha_super_controller",
+  "iot_class": "local_push",
+  "version": "0.1.0",
+  "issue_tracker": "https://github.com/yasapl/ha_super_controller/issues"
+}
