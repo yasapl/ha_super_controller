@@ -1,0 +1,144 @@
+# Super Controller developer handover
+
+Super Controller maps physical remote gestures to Home Assistant actions. The
+implementation at `e733f23` (version `0.1.1`) supports an
+IKEA RODRET E2201 paired with Zigbee2MQTT and one Matter light per remote.
+ControllerX inspired the device-profile approach. The integration runs in
+Home Assistant Core without AppDaemon.
+
+Develop Super Controller in this repository (`yasapl/ha_super_controller`).
+[Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
+is a separate integration that owns the native Matter commands. Super Controller
+calls its Home Assistant actions. The `feature/super-controller` branch in that
+repository is the original prototype and serves as historical reference.
+
+## Code map
+
+| Path | Responsibility |
+| --- | --- |
+| [`__init__.py`](custom_components/super_controller/__init__.py) | Check dependencies, share one command coordinator per light, subscribe each config entry, and clean up on unload or shutdown. |
+| [`config_flow.py`](custom_components/super_controller/config_flow.py) | Set up a RODRET by MQTT topic and light, validate the topic, and reload the entry after options change. |
+| [`controller.py`](custom_components/super_controller/controller.py) | Decode MQTT actions, route gestures, serialize commands per light, and track the active hold and timeout. |
+| [`const.py`](custom_components/super_controller/const.py) and [`translations/en.json`](custom_components/super_controller/translations/en.json) | Persisted keys, defaults, and UI text. |
+| [`manifest.json`](custom_components/super_controller/manifest.json) and [`hacs.json`](hacs.json) | Home Assistant integration metadata and Marketplace packaging metadata. |
+
+## Runtime behaviour
+
+The MQTT client subscribes to the Zigbee2MQTT **device topic**, such as
+`zigbee2mqtt/Kitchen RODRET`. Expect a JSON object with an `action` field.
+Retained messages, malformed JSON, and unknown actions are ignored.
+
+| Incoming action | Outgoing action |
+| --- | --- |
+| `on` | `light.turn_on` |
+| `off` | `light.turn_off`, or `scene.turn_on` / `script.turn_on` for the configured override |
+| `brightness_move_up` | `matter_level.move` with `direction: up` |
+| `brightness_move_down` | `matter_level.move` with `direction: down` |
+| `brightness_stop` | `matter_level.stop` when this remote owns the active hold |
+
+Move receives `entity_id`, `direction`, and `rate`. Stop receives
+`entity_id`. The light performs the ramp. The integration sends a single
+native Move per hold and has no periodic brightness updates.
+
+All remotes targeting the same light share one coordinator and lock. A new
+hold, or a tap, stops an existing hold before proceeding. Repeated Move
+messages for the active gesture are ignored while its timer is armed.
+A release from a different remote cannot stop the active hold. Timer callbacks
+check the identity of the hold so an old callback cannot stop a newer hold.
+On unload or shutdown the integration unsubscribes and attempts to stop a
+hold owned by that entry. A failed Move triggers a best-effort Stop. The
+hold timeout also attempts Stop, with one retry a second later if that call
+fails. If both timeout attempts fail, the next applicable gesture can retry
+Stop. A tap or new hold waits for Stop to succeed before issuing its command.
+
+## Configuration compatibility
+
+The config entry uses the exact MQTT topic as its unique ID. Entry data stores
+`topic` and the initial `light`. Options override the target light and can set
+`off_override`, `rate` (1–254 Matter level units per second, default 50), and
+`max_hold` (1–60 seconds, default 10). Omitting the override restores the
+default light-off action. Changing the topic currently requires setting up
+a new entry.
+
+Preserve saved keys when extending the integration. If their meaning or shape
+must change, add a config-entry migration. The config flow selects the
+schema library used by the running Home Assistant version. Test both supported
+API paths when changing the forms.
+[Home Assistant config-entry lifecycle and migration](https://developers.home-assistant.io/docs/config_entries_index/)
+
+## Set up a development instance
+
+1. Clone this repo and use a test Home Assistant instance with MQTT configured.
+   Install and configure Matter Level Control, and make sure its Move and Stop
+   actions are available in **Developer tools → Actions**. Pair a Matter light
+   that supports both commands.
+2. Copy `custom_components/super_controller` into the instance's
+   `custom_components` directory and restart Home Assistant. For repeatable
+   development tests, record the Super Controller commit and the versions of
+   Home Assistant and Matter Level Control.
+3. Add **Super Controller** under **Settings → Devices & services**. Use the
+   RODRET's Zigbee2MQTT device topic for hardware tests or a dedicated topic
+   such as `super_controller/dev` for synthetic tests. Select the Matter light.
+
+## Verify a change
+
+Run `git diff --check` and compile the component with the Python version used
+by the target Home Assistant instance.
+
+```sh
+python -m compileall -q custom_components/super_controller
+```
+
+With a controller entry using `super_controller/dev`, send gestures from
+**Developer tools → Actions** using `mqtt.publish`. Change the payload for
+each row in the gesture table. Start dimming tests with the light on and
+near the middle of its brightness range.
+
+```yaml
+action: mqtt.publish
+data:
+  topic: super_controller/dev
+  payload: '{"action":"brightness_move_up"}'
+  retain: false
+```
+
+- Send Move followed by Stop before the timeout. The light should ramp in
+  the requested direction and stop on release. Repeat for the other direction.
+- Send only Move and check that motion stops after the configured timeout,
+  before the light reaches its brightness limit. Use a slow rate and a short
+  timeout to make this observable.
+- Check normal taps, then set and clear the OFF override. Send malformed
+  JSON or an unknown action and confirm that it has no effect.
+- Configure a second test topic for the same light. Start a hold from each
+  remote in succession and verify that the first remote's release cannot
+  stop the second remote's hold. Reload or disable an entry during its hold
+  and check that the light stops.
+- Repeat tap, hold, and release with a real RODRET. If synthetic events work
+  but the remote does not, listen to the actual Zigbee2MQTT device topic and
+  compare the topic and payload to the table above.
+
+The initial standalone build passed eight local smoke tests on Home Assistant
+2026.9.1 and 2026.11.3 using the HA service registry with simulated MQTT and
+Matter calls. These checked setup and options, normal gestures, invalid and
+retained messages, dependency errors, shared lights, unload, and Stop retry.
+The test harness was local scratch work. This repository has no committed
+automated suite or CI, and a real RODRET-to-Matter hardware result has yet to
+be recorded.
+[Home Assistant MQTT documentation](https://www.home-assistant.io/integrations/mqtt/) · [Zigbee2MQTT IKEA E2201 actions](https://www.zigbee2mqtt.io/devices/E2201.html)
+
+## Extend and release
+
+- A new remote profile should translate its input into gestures at the input
+  boundary. Reuse the per-light coordinator for native Matter movement so
+  the new profile respects existing holds, releases, and timeouts.
+- Other input protocols, target types, or arbitrary gesture mappings are
+  future work. The current manifest and UI require MQTT and Matter Level Control.
+- On Home Assistant 2026.11 and later, use **Settings → Marketplace → Add
+  from link** to add the repository for testing.
+  When the repository has no GitHub release, the Marketplace uses the latest
+  default-branch commit and displays its hash. Keep the existing `hacs.json`
+  filename for Marketplace compatibility.
+- For a versioned release, update the version in the integration manifest,
+  verify the test matrix and hardware, and publish a GitHub Release from
+  that commit with the corresponding version tag and release notes.
+  [Marketplace installation](https://www.home-assistant.io/integrations/marketplace/#custom-repositories) · [Marketplace release guidance](https://contributors.home-assistant.io/marketplace/guides/releases/)

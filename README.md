@@ -14,14 +14,16 @@ a **Matter light**.
 
 ## Install
 
-In HACS, add `https://github.com/yasapl/ha_super_controller` as a custom
-repository of type **Integration**, then download **Super Controller**. For a
-manual installation, copy `custom_components/super_controller` from this
-repository into Home Assistant's `custom_components` directory.
+On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add from
+link** and add `yasapl/ha_super_controller`. Connect GitHub if prompted. Open the
+repository in the Marketplace and select **Install**.
 
-After restarting Home Assistant, go to **Settings → Devices & services → Add
-integration → Super Controller**. Enter the remote's Zigbee2MQTT device topic
-(for example, `zigbee2mqtt/Kitchen RODRET`) and select the Matter light.
+For a manual installation, copy `custom_components/super_controller` into
+Home Assistant's `custom_components` directory, restart Home Assistant, then
+open **Settings → Devices & services → Add integration → Super Controller**.
+
+In the setup flow, enter the remote's Zigbee2MQTT device topic (for example,
+`zigbee2mqtt/Kitchen RODRET`) and select the Matter light.
 
 ## RODRET controls
 
@@ -42,6 +44,10 @@ Super Controller retries it once after one second.
 In **Configure**, you can change the target light, movement rate, or timeout.
 Select a scene or script to run on an OFF tap, or clear that selection to
 restore the light-off action.
+
+## Development
+
+See the [developer handover](DEVELOPMENT.md) for architecture, testing, and releases.
 
 ## Credits and license
 
