@@ -61,8 +61,8 @@ custom configurations.
 
 ## Gesture overrides
 
-Under **Button actions**, **Edit a gesture** configures one gesture and
-**Hold targets** configures the shared brightness-hold targets. The
+**Button actions** opens the per-gesture editor. Entries with existing shared
+hold targets show a menu to edit gestures or review those targets. The
 `gesture_actions` options object is keyed by raw gesture ID (or the derived
 RODRET `double_on` and `double_off`). An absent key uses the profile default,
 `null` disables the built-in action, and a non-empty list holds a Home Assistant
@@ -128,9 +128,9 @@ hold timeout also attempts Stop, with one retry a second later if that call
 fails. If both timeout attempts fail, the next applicable gesture can retry
 Stop. A tap or new hold waits for Stop to succeed before issuing its command.
 
-## Hold-only targets
+## Compatibility with shared hold targets
 
-The options flow stores `hold_matter_lights` and `hold_z2m_topics` as
+Earlier builds stored `hold_matter_lights` and `hold_z2m_topics` as
 lists of Matter entity IDs and normalized Zigbee2MQTT command topics. When
 these lists contain targets, brightness holds use them in place of the default
 light. Taps still use the existing action override or default light. Custom
@@ -142,6 +142,18 @@ gesture. It dispatches moves in parallel through the existing per-target
 coordinators. Matching target addresses share a coordinator, and repeated
 selections use it once per gesture. Releases and unload stop only movement
 owned by the remote. No Home Assistant light state is consulted for a hold.
+
+## Native Zigbee2MQTT actions
+
+The integration registers `super_controller.zigbee_move` and
+`super_controller.zigbee_stop` during integration setup. Both accept a
+`topics` list of device, group or command topics. Move takes a
+`direction` (`up` or `down`) and a `rate` from 1 to 254, defaulting to 50.
+These actions publish directly and also work in Home Assistant automations.
+Custom gesture sequences made up of native Move and Stop actions run in order
+with other native-only sequences on the same controller. This covers both the
+Zigbee2MQTT and Matter actions. Assign Stop to the release gesture for explicit
+Move sequences.
 
 ## Native Zigbee2MQTT output
 

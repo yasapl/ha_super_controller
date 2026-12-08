@@ -16,6 +16,7 @@ from homeassistant.helpers.script import SCRIPT_MODE_RESTART, Script
 
 from .const import DOMAIN, EVENT_ACTION, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
 from .profiles import DEFAULT_PROFILE, ControllerProfile
+from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, async_publish_light
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -264,9 +265,7 @@ class LightTarget:
 
     async def _async_publish(self, payload: dict[str, str | int]) -> None:
         assert self.command_topic is not None
-        await mqtt.async_publish(
-            self.hass, self.command_topic, json.dumps(payload), qos=0, retain=False
-        )
+        await async_publish_light(self.hass, self.command_topic, payload)
 
 
 class ZigbeeController:
@@ -320,6 +319,23 @@ class ZigbeeController:
             )
             for gesture, sequence in gesture_actions.items()
         }
+        native_actions = {
+            f"{DOMAIN}.{SERVICE_ZIGBEE_MOVE}",
+            f"{DOMAIN}.{SERVICE_ZIGBEE_STOP}",
+            f"{MATTER_LEVEL}.move",
+            f"{MATTER_LEVEL}.stop",
+        }
+        self._native_gestures = {
+            gesture
+            for gesture, sequence in gesture_actions.items()
+            if sequence
+            and all(
+                isinstance(service := action.get("action", action.get("service")), str)
+                and service in native_actions
+                for action in sequence
+            )
+        }
+        self._native_action_lock = asyncio.Lock()
         self._unsubscribe: Callable[[], None] | None = None
 
     async def async_subscribe(self) -> None:
@@ -415,19 +431,19 @@ class ZigbeeController:
         actions: dict[str, str],
         payload: dict[str, Any],
     ) -> None:
-        if self.closed:
-            return
+        variables = {
+            "controller": self._action_data(gesture, actions, payload),
+            "target_entity_id": self.target.entity_id if self.target else None,
+            "target_command_topic": self.target.command_topic if self.target else None,
+        }
         try:
-            await script.async_run(
-                {
-                    "controller": self._action_data(gesture, actions, payload),
-                    "target_entity_id": self.target.entity_id if self.target else None,
-                    "target_command_topic": self.target.command_topic
-                    if self.target
-                    else None,
-                },
-                context=Context(),
-            )
+            if gesture in self._native_gestures:
+                # A quick release must follow every Move in the preceding sequence.
+                async with self._native_action_lock:
+                    if not self.closed:
+                        await script.async_run(variables, context=Context())
+            elif not self.closed:
+                await script.async_run(variables, context=Context())
         except (HomeAssistantError, TimeoutError) as err:
             _LOGGER.warning(
                 "Custom action %s failed for %s: %s", gesture, self.topic, err

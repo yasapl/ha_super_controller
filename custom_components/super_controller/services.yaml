@@ -1,0 +1,43 @@
+zigbee_move:
+  name: Start Zigbee2MQTT brightness move
+  description: Start brightening or dimming one or more Zigbee2MQTT lights or groups.
+  fields:
+    topics:
+      name: Zigbee2MQTT topics
+      description: Enter each full device or group topic, such as zigbee2mqtt/Kitchen lights.
+      required: true
+      selector:
+        text:
+          multiple: true
+    direction:
+      name: Direction
+      required: true
+      selector:
+        select:
+          options:
+            - label: Brighten
+              value: up
+            - label: Dim
+              value: down
+    rate:
+      name: Movement rate
+      description: Brightness units per second.
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 254
+          step: 1
+          mode: box
+
+zigbee_stop:
+  name: Stop Zigbee2MQTT brightness move
+  description: Stop dimming or brightening the selected lights or groups.
+  fields:
+    topics:
+      name: Zigbee2MQTT topics
+      description: Enter the same light or group topics used to start movement.
+      required: true
+      selector:
+        text:
+          multiple: true

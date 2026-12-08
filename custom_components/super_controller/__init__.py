@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.typing import ConfigType
 
 from .action_sequence import async_validate_sequence
 from .const import (
@@ -30,8 +31,15 @@ from .const import (
 )
 from .controller import LightTarget, ZigbeeController
 from .profiles import DEFAULT_PROFILE, load_profiles
+from .zigbee_light import async_register_zigbee_actions
 
 type SuperControllerEntry = ConfigEntry[ZigbeeController]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register actions independently of any one controller entry."""
+    async_register_zigbee_actions(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) -> bool:

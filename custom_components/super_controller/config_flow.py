@@ -41,6 +41,7 @@ from .z2m_discovery import (
     async_discover,
     valid_base_topic,
 )
+from .zigbee_light import command_topic
 
 # Home Assistant uses either Voluptuous or Probatio depending on its version.
 _forms = getattr(data_entry_flow, "probatio", vol)
@@ -55,21 +56,13 @@ def _target_errors(user_input: dict[str, Any], remote_topic: str) -> dict[str, s
         return {}
     if user_input.get(CONF_LIGHT):
         return {CONF_Z2M_LIGHT_TOPIC: "multiple_targets"}
-    base = topic.removesuffix("/set")
-    if (
-        "/" not in base.strip("/")
-        or base.endswith("/")
-        or any(marker in base for marker in ("#", "+", "\x00"))
-        or len(f"{base}/set".encode()) > 65535
-        or f"{base}/set" == remote_topic
-    ):
+    if (normalized := command_topic(topic)) is None or normalized == remote_topic:
         return {CONF_Z2M_LIGHT_TOPIC: "invalid_target_topic"}
     return {}
 
 
 def _z2m_command_topic(user_input: dict[str, Any]) -> str | None:
-    base = (user_input.get(CONF_Z2M_LIGHT_TOPIC) or "").strip().removesuffix("/set")
-    return f"{base}/set" if base else None
+    return command_topic(user_input.get(CONF_Z2M_LIGHT_TOPIC) or "")
 
 
 def _topic_picker(
@@ -457,13 +450,16 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the menu for individual gestures and shared hold targets."""
-        return self.async_show_menu(
-            step_id="button_actions_menu",
-            menu_options={
-                "edit_gesture": "Edit a gesture",
-                "hold_targets": "Hold targets",
-            },
-        )
+        options = self.config_entry.options
+        if options.get(CONF_HOLD_MATTER_LIGHTS) or options.get(CONF_HOLD_Z2M_TOPICS):
+            return self.async_show_menu(
+                step_id="button_actions_menu",
+                menu_options={
+                    "edit_gesture": "Edit a gesture",
+                    "hold_targets": "Existing hold targets",
+                },
+            )
+        return await self.async_step_edit_gesture()
 
     async def async_step_edit_gesture(
         self, user_input: dict[str, Any] | None = None

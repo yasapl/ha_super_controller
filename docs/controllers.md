@@ -78,7 +78,7 @@ The default profile has the following behaviour with a compatible light target.
 | Double tap ON | Emit `double_on` |
 | Double tap OFF | Emit `double_off` |
 
-Under **Configure → Button actions → Edit a gesture**, choose `double_on`
+Under **Configure → Button actions**, choose `double_on`
 or `double_off` to configure the corresponding double press. When a button has a custom double action, a single tap waits up
 to 350 ms. A matching second tap runs the double action once and skips both
 single-tap actions. Other buttons keep their normal latency. Native hold and

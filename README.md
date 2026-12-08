@@ -50,29 +50,39 @@ defaults to 10 seconds. If the timeout Stop call fails, it retries once
 after one second. Adjust the movement rate and timeout under **Configure →
 Light settings**.
 
-## Dim several lights with one remote
-
-Open **Configure → Button actions → Hold targets** to select several Matter lights,
-Zigbee2MQTT lights or groups, or a mix of both. Brightness holds go to the
-selected targets and release stops the holds this remote started. The target
-list applies to brightness holds only.
-
-For a tap automation, clear the light target under **Light settings** and
-select the dimming targets under **Hold targets**. Keep the existing automation
-for power control. Zigbee2MQTT uses the native `brightness_move` command, so
-lights that are off stay off. Configure the movement rate and missed-release
-timeout under **Light settings**.
-
 ## Configure button actions
 
 Open **Settings → Devices & services → Super Controller → Configure → Button
-actions → Edit a gesture**. Choose a gesture, then select how it should behave.
+actions**. Choose a gesture, then select how it should behave. If your entry
+already uses shared hold targets, choose **Edit a gesture** to open the editor.
 
 | Option | Behaviour |
 | --- | --- |
 | Use profile default | Restore the built-in mapping and any existing OFF tap setting. |
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
 | Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
+
+## Assign dimming to a gesture
+
+Under **Button actions**, choose the gesture and select **Custom actions**.
+Add the Home Assistant action you want that gesture to run. The same action
+can be assigned to any gesture listed for the controller.
+
+| Gesture | Zigbee2MQTT action | Matter action |
+| --- | --- | --- |
+| Brightness hold up | **Start Zigbee2MQTT brightness move**, direction **Brighten** | `matter_level.move`, direction `up` |
+| Brightness hold down | **Start Zigbee2MQTT brightness move**, direction **Dim** | `matter_level.move`, direction `down` |
+| Release | **Stop Zigbee2MQTT brightness move** | `matter_level.stop` |
+
+Enter one or more full Zigbee2MQTT light or group topics in an action, or add
+an action for each light. Use the same targets on release. Zigbee2MQTT
+brightness moves leave lights that are off in the off state. The custom
+sequence uses its explicit Stop action on release. The built-in
+missed-release timeout applies to profile defaults.
+
+To keep tap control in an existing automation, leave the default light
+target empty under **Light settings**. Entries with saved shared hold targets
+can still edit or clear them under **Button actions → Existing hold targets**.
 
 ## Controller events
 
