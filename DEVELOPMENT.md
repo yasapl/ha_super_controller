@@ -17,15 +17,16 @@ repository is the original prototype and serves as historical reference.
 The development branch bundles all 48 model profiles with Zigbee2MQTT mappings
 in the pinned ControllerX catalog, including E2201. The setup flow stores a
 model ID in `profile`. Existing entries without it continue to use E2201.
-Entries can omit the Matter light and emit events with MQTT alone. For a selected
-light, the existing coordinator still owns native brightness movement.
+Entries can use a Matter light, a native Zigbee2MQTT light or group, or run with
+no target. The same per-target coordinator owns movement for both transports.
 
 `profiles.py` loads `controllerx_profiles.json` in a worker thread. The catalog
 keeps ControllerX target-specific mapping names to make automations and
 upstream comparisons easier. Profiles do not execute ControllerX or require
 AppDaemon. A profile recognizes action keys even if they have no default
 mapping. Unsupported built-in light actions are available as automation events.
-The direct compatibility layer is focused on light power and brightness.
+Direct control covers power and brightness, plus supported Zigbee2MQTT
+colour-temperature actions.
 ZHA and deCONZ use different transports and are outside this catalog.
 
 To refresh the snapshot, check out the desired ControllerX revision and run its
@@ -50,8 +51,9 @@ helper compiles a copy when the settings are saved and again when the config
 entry is loaded.
 
 Each override runs as its own Home Assistant script in restart mode. Scripts
-receive `controller` (the same fields as the action event) and `target_entity_id`
-(the selected light or `None`) as template variables. The runner operates
+receive `controller` (the same fields as the action event), `target_entity_id`
+(the Matter light or `None`), and `target_command_topic` (the Zigbee2MQTT
+command topic or `None`) as template variables. The runner operates
 outside the per-light lock. An overridden release still stops native movement
 owned by the remote. Unload cancels deferred taps and unloads custom scripts.
 
@@ -102,10 +104,31 @@ hold timeout also attempts Stop, with one retry a second later if that call
 fails. If both timeout attempts fail, the next applicable gesture can retry
 Stop. A tap or new hold waits for Stop to succeed before issuing its command.
 
+## Native Zigbee2MQTT output
+
+The `z2m_light_topic` field stores the complete MQTT command topic with the
+`/set` suffix. Both a device topic and a complete command topic are accepted
+in the setup and options forms. Choose either this field or `light`. The output
+uses Home Assistant's MQTT connection and requires no Matter actions.
+
+The coordinator shares a lock across remotes with the same target transport
+and address. For Zigbee2MQTT, a hold sends `brightness_move` or
+`color_temp_move` with a signed rate. Stop sends `"stop"` using the active
+hold's attribute. Power, preset, and step commands also publish to `/set`.
+All commands are non-retained. The timeout publishes Stop if a release is
+missed and retries a failed publish once. A successful publish does not
+confirm the light executed the command.
+
+To validate on hardware, configure a native MQTT target and listen on its
+`/set` topic. Verify one Move per hold, the matching Stop on release or timeout,
+and power, brightness, and supported colour-temperature gestures. Test with
+the light on and short of either movement limit.
+[Zigbee2MQTT brightness commands](https://www.zigbee2mqtt.io/devices/AC10786-DIM.html#movingstepping) · [Zigbee2MQTT colour-temperature examples](https://www.zigbee2mqtt.io/devices/10454468.html)
+
 ## Configuration compatibility
 
 The config entry uses the exact MQTT topic as its unique ID. Entry data stores
-`topic` and the initial `light`. Options override the target light and can set
+`topic` and the initial target fields. Options override the target and can set
 `off_override`, `rate` (1–254 Matter level units per second, default 50), and
 `max_hold` (1–60 seconds, default 10). Omitting the override restores the
 default light-off action. Changing the topic currently requires setting up

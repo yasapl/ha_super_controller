@@ -20,12 +20,13 @@ from .const import (
     CONF_PROFILE,
     CONF_RATE,
     CONF_TOPIC,
+    CONF_Z2M_LIGHT_TOPIC,
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
     MATTER_LEVEL,
 )
-from .controller import MatterLight, ZigbeeController
+from .controller import LightTarget, ZigbeeController
 from .profiles import DEFAULT_PROFILE, load_profiles
 
 type SuperControllerEntry = ConfigEntry[ZigbeeController]
@@ -37,20 +38,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         raise ConfigEntryNotReady("Waiting for the Home Assistant MQTT connection")
     settings = entry.data | entry.options
     light = settings.get(CONF_LIGHT)
-    if light and not (
-        hass.services.has_service(MATTER_LEVEL, "move")
-        and hass.services.has_service(MATTER_LEVEL, "stop")
+    command_topic = settings.get(CONF_Z2M_LIGHT_TOPIC)
+    if (
+        light
+        and not command_topic
+        and not (
+            hass.services.has_service(MATTER_LEVEL, "move")
+            and hass.services.has_service(MATTER_LEVEL, "stop")
+        )
     ):
         raise ConfigEntryNotReady("Waiting for Matter Level Control actions")
 
     profiles = await hass.async_add_executor_job(load_profiles)
     model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
     target = None
-    if light:
-        lights = hass.data.setdefault(DOMAIN, WeakValueDictionary[str, MatterLight]())
-        target = lights.get(light)
+    if address := command_topic or light:
+        transport = "z2m" if command_topic else "matter"
+        lights = hass.data.setdefault(
+            DOMAIN, WeakValueDictionary[tuple[str, str], LightTarget]()
+        )
+        key = (transport, address)
+        target = lights.get(key)
         if target is None:
-            target = lights[light] = MatterLight(hass, light)
+            target = lights[key] = LightTarget(
+                hass,
+                entity_id=None if command_topic else light,
+                command_topic=command_topic,
+            )
 
     gesture_actions = {
         gesture: await async_validate_sequence(hass, sequence)

@@ -3,21 +3,25 @@
     "step": {
       "user": {
         "title": "Zigbee2MQTT controller",
-        "description": "Choose your controller and MQTT device topic. Select a Matter light for built-in control, or leave it empty to use controller events in automations.",
+        "description": "Choose your controller and MQTT device topic. Select one light target, or leave both target fields empty for controller events and custom actions.",
         "data": {
           "profile": "Controller model",
           "topic": "Zigbee2MQTT device topic",
-          "light": "Matter light"
+          "light": "Matter light",
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
         },
         "data_description": {
           "topic": "Enter the topic of the remote, for example zigbee2mqtt/Kitchen RODRET.",
-          "light": "Optional. Without a light, gestures are available as automation events."
+          "light": "Optional. Leave empty when using a native Zigbee2MQTT target.",
+          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights. Leave the Matter light field empty to use this target."
         }
       }
     },
     "error": {
       "invalid_topic": "Enter a complete MQTT device topic without wildcards.",
-      "invalid_profile": "Choose a supported controller model."
+      "invalid_profile": "Choose a supported controller model.",
+      "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
+      "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights."
     },
     "abort": {
       "already_configured": "This MQTT topic is already configured."
@@ -30,14 +34,16 @@
         "data": {
           "light": "Matter light",
           "off_override": "Scene or script for an OFF tap",
-          "rate": "Dimming rate",
-          "max_hold": "Maximum hold time in seconds"
+          "rate": "Movement rate",
+          "max_hold": "Maximum hold time in seconds",
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
         },
         "data_description": {
           "off_override": "Clear this field to use the normal light-off action.",
-          "rate": "Matter brightness units per second.",
+          "rate": "Brightness level units per second, or mireds per second for Zigbee2MQTT colour-temperature movement.",
           "max_hold": "Sends Stop if the release event is missed.",
-          "light": "Clear this field to use automation events without built-in light control."
+          "light": "Optional. Leave empty when using a native Zigbee2MQTT target.",
+          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights. Leave the Matter light field empty to use this target."
         }
       },
       "init": {
@@ -69,7 +75,9 @@
     },
     "error": {
       "empty_sequence": "Add at least one action.",
-      "invalid_sequence": "The action sequence is invalid."
+      "invalid_sequence": "The action sequence is invalid.",
+      "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
+      "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights."
     }
   },
   "selector": {

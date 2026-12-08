@@ -1,16 +1,17 @@
 # Super Controller
 
 Map physical remote gestures to Home Assistant actions. Choose from 48
-Zigbee2MQTT controller profiles based on the ControllerX catalog. Use a Matter
-light for direct light control, or use the controller's events in automations.
+Zigbee2MQTT controller profiles based on the ControllerX catalog. Control a Matter light or a Zigbee2MQTT light or group directly, or use the
+controller's events in automations.
 
 ## Requirements
 
 - Home Assistant with MQTT connected to the same broker as Zigbee2MQTT.
 - A supported Zigbee2MQTT remote.
-- For direct light control, install and configure
+- For a Matter light, install and configure
   [Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
-  and choose a Matter light that supports Move and Stop.
+  and choose a light that supports Move and Stop. For a native Zigbee2MQTT
+  target, check the device's Zigbee2MQTT documentation for movement support.
 
 ## Install
 
@@ -23,8 +24,11 @@ Home Assistant's `custom_components` directory, restart Home Assistant, then
 open **Settings → Devices & services → Add integration → Super Controller**.
 
 In the setup flow, choose the controller model and enter its Zigbee2MQTT
-device topic (for example, `zigbee2mqtt/Kitchen RODRET`). Select a Matter
-light for direct control, or leave it empty to use automations.
+device topic (for example, `zigbee2mqtt/Kitchen RODRET`). Choose a Matter
+light or enter a **Native Zigbee2MQTT light or group topic**, for example
+`zigbee2mqtt/Kitchen lights`. Leave both target fields empty for custom actions
+and automation events only. To change the target later, open **Configure →
+Light settings**.
 
 ## RODRET controls
 
@@ -86,8 +90,11 @@ stream still includes both raw taps and the double event even when a custom
 double action consumes the two single-tap actions.
 
 With a Matter light selected, supported profile defaults run on/off, toggle,
-brightness steps and presets, or native Move/Stop. Other mappings, including
-colour, covers and media, are available through events for automations.
+brightness steps and presets, or native Move/Stop. Zigbee2MQTT targets use the
+profile's Zigbee2MQTT Light mapping when available. They also support
+colour-temperature movement and steps where the remote maps those gestures and
+the light supports the commands. Other mappings, including colour, covers and
+media, are available through events for automations.
 See the [bundled profiles](custom_components/super_controller/controllerx_profiles.json)
 for the exact models and actions available over Zigbee2MQTT.
 

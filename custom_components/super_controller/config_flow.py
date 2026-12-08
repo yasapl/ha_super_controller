@@ -25,6 +25,7 @@ from .const import (
     CONF_PROFILE,
     CONF_RATE,
     CONF_TOPIC,
+    CONF_Z2M_LIGHT_TOPIC,
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
@@ -37,6 +38,29 @@ _forms = getattr(data_entry_flow, "probatio", vol)
 _matter_light = selector.EntitySelector(
     selector.EntitySelectorConfig(domain="light", integration="matter")
 )
+
+
+def _target_errors(user_input: dict[str, Any], remote_topic: str) -> dict[str, str]:
+    topic = (user_input.get(CONF_Z2M_LIGHT_TOPIC) or "").strip()
+    if not topic:
+        return {}
+    if user_input.get(CONF_LIGHT):
+        return {CONF_Z2M_LIGHT_TOPIC: "multiple_targets"}
+    base = topic.removesuffix("/set")
+    if (
+        "/" not in base.strip("/")
+        or base.endswith("/")
+        or any(marker in base for marker in ("#", "+", "\x00"))
+        or len(f"{base}/set".encode()) > 65535
+        or f"{base}/set" == remote_topic
+    ):
+        return {CONF_Z2M_LIGHT_TOPIC: "invalid_target_topic"}
+    return {}
+
+
+def _z2m_command_topic(user_input: dict[str, Any]) -> str | None:
+    base = (user_input.get(CONF_Z2M_LIGHT_TOPIC) or "").strip().removesuffix("/set")
+    return f"{base}/set" if base else None
 
 
 class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -59,12 +83,19 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 and not any(marker in topic for marker in ("#", "+", "\x00"))
                 and len(topic.encode("utf-8")) <= 65535
             ):
-                await self.async_set_unique_id(topic)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title=f"{profiles[model].name} · {topic}",
-                    data={**user_input, CONF_TOPIC: topic, CONF_PROFILE: model},
-                )
+                errors = _target_errors(user_input, topic)
+                if not errors:
+                    await self.async_set_unique_id(topic)
+                    self._abort_if_unique_id_configured()
+                    return self.async_create_entry(
+                        title=f"{profiles[model].name} · {topic}",
+                        data={
+                            **user_input,
+                            CONF_TOPIC: topic,
+                            CONF_PROFILE: model,
+                            CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+                        },
+                    )
             else:
                 errors[CONF_TOPIC] = "invalid_topic"
 
@@ -88,6 +119,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 ),
                 _forms.Optional(CONF_LIGHT): _matter_light,
+                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
             }
         )
         return self.async_show_form(
@@ -120,15 +152,24 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Update light settings while preserving gesture mappings."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            options = {**self.config_entry.options, CONF_LIGHT: None, **user_input}
-            if CONF_OFF_OVERRIDE not in user_input:
-                options.pop(CONF_OFF_OVERRIDE, None)
-            return self.async_create_entry(title="", data=options)
+            errors = _target_errors(user_input, self.config_entry.data[CONF_TOPIC])
+            if not errors:
+                options = {
+                    **self.config_entry.options,
+                    CONF_LIGHT: None,
+                    **user_input,
+                    CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+                }
+                if CONF_OFF_OVERRIDE not in user_input:
+                    options.pop(CONF_OFF_OVERRIDE, None)
+                return self.async_create_entry(title="", data=options)
 
         schema = _forms.Schema(
             {
                 _forms.Optional(CONF_LIGHT): _matter_light,
+                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
                 _forms.Optional(CONF_OFF_OVERRIDE): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=["scene", "script"])
                 ),
@@ -151,11 +192,14 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 {
                     key: value
                     for key, value in (
-                        self.config_entry.data | self.config_entry.options
+                        user_input
+                        if user_input is not None
+                        else self.config_entry.data | self.config_entry.options
                     ).items()
                     if value is not None
                 },
             ),
+            errors=errors,
         )
 
     async def async_step_button_actions(

@@ -3,6 +3,7 @@
 DOMAIN = "super_controller"
 CONF_TOPIC = "topic"
 CONF_LIGHT = "light"
+CONF_Z2M_LIGHT_TOPIC = "z2m_light_topic"
 CONF_OFF_OVERRIDE = "off_override"
 CONF_RATE = "rate"
 CONF_MAX_HOLD = "max_hold"

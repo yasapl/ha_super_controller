@@ -1,4 +1,4 @@
-"""Handle Zigbee2MQTT gestures and native Matter light commands."""
+"""Handle Zigbee2MQTT gestures and native light commands."""
 
 from __future__ import annotations
 
@@ -30,6 +30,9 @@ _LIGHT_COMMANDS = {
     "set_half_brightness": ("turn_on", {"brightness_pct": 50}),
 }
 _HOLDS = {"hold_brightness_up": "up", "hold_brightness_down": "down"}
+_COLOR_HOLDS = {"hold_colortemp_up": "up", "hold_colortemp_down": "down"}
+_COLOR_STEPS = {"click_colortemp_up": 25, "click_colortemp_down": -25}
+_MQTT_POWER = {"turn_on": "ON", "turn_off": "OFF", "toggle": "TOGGLE"}
 _DOUBLE_PRESS_SECONDS = 0.35
 _STOP_RETRY_DELAY = 1
 
@@ -40,15 +43,24 @@ class ActiveHold:
 
     remote_id: str
     direction: str
+    attribute: str
     timer: asyncio.TimerHandle | None = None
 
 
-class MatterLight:
+class LightTarget:
     """Coordinate multiple remotes addressing the same light."""
 
-    def __init__(self, hass: HomeAssistant, entity_id: str) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        *,
+        entity_id: str | None,
+        command_topic: str | None,
+    ) -> None:
         self.hass = hass
         self.entity_id = entity_id
+        self.command_topic = command_topic
+        self.address = command_topic or entity_id
         self.lock = asyncio.Lock()
         self._hold: ActiveHold | None = None
 
@@ -64,30 +76,33 @@ class MatterLight:
                 await self._async_release(remote.entry_id)
             elif action in _HOLDS:
                 await self._async_move(remote, _HOLDS[action])
+            elif self.command_topic and action in _COLOR_HOLDS:
+                await self._async_move(remote, _COLOR_HOLDS[action], "color_temp")
             elif action == "brightness_from_controller_angle":
                 angle = payload.get("action_rotation_angle")
                 if type(angle) in (int, float) and angle:
                     await self._async_move(remote, "up" if angle > 0 else "down")
             elif action == "hold_brightness_toggle":
-                hold = self._hold
-                if hold is None or hold.remote_id != remote.entry_id:
-                    direction = remote.next_direction
-                    await self._async_move(remote, direction)
-                    if (
-                        self._hold is not None
-                        and self._hold.remote_id == remote.entry_id
-                    ):
-                        remote.next_direction = "down" if direction == "up" else "up"
+                await self._async_alternating_move(remote, "brightness")
+            elif self.command_topic and action == "hold_colortemp_toggle":
+                await self._async_alternating_move(remote, "color_temp")
             elif (
                 command := self._light_command(action, payload)
             ) is not None and await self._async_stop():
                 service, data = command
                 await self._async_light_command(service, data, remote.off_override)
 
-    @staticmethod
     def _light_command(
-        action: str, payload: dict[str, Any]
+        self, action: str, payload: dict[str, Any]
     ) -> tuple[str, dict[str, int]] | None:
+        if self.command_topic:
+            if action in _COLOR_STEPS:
+                return "turn_on", {"color_temp_step": _COLOR_STEPS[action]}
+            if action == "colortemp_from_controller":
+                value = payload.get("action_color_temperature")
+                if type(value) is int and 1 <= value <= 65279:
+                    return "turn_on", {"color_temp": value}
+                return None
         if action == "brightness_from_controller_level":
             level = payload.get("action_level")
             if type(level) is int and 0 <= level <= 254:
@@ -104,35 +119,64 @@ class MatterLight:
         if self._hold is not None and self._hold.remote_id == remote_id:
             await self._async_stop()
 
-    async def _async_move(self, remote: ZigbeeController, direction: str) -> None:
+    async def _async_alternating_move(
+        self, remote: ZigbeeController, attribute: str
+    ) -> None:
+        hold = self._hold
+        if (
+            hold is not None
+            and hold.remote_id == remote.entry_id
+            and hold.attribute == attribute
+        ):
+            return
+
+        direction = remote.next_direction.get(attribute, "up")
+        if await self._async_move(remote, direction, attribute):
+            remote.next_direction[attribute] = "down" if direction == "up" else "up"
+
+    async def _async_move(
+        self, remote: ZigbeeController, direction: str, attribute: str = "brightness"
+    ) -> bool:
         hold = self._hold
         if (
             hold is not None
             and hold.remote_id == remote.entry_id
             and hold.direction == direction
+            and hold.attribute == attribute
             and hold.timer is not None
         ):
-            return
+            return True
         if not await self._async_stop():
-            return
+            return False
 
-        hold = self._hold = ActiveHold(remote.entry_id, direction)
+        hold = self._hold = ActiveHold(remote.entry_id, direction, attribute)
         self._schedule_stop(hold, remote.max_hold)
         try:
-            await self.hass.services.async_call(
-                MATTER_LEVEL,
-                "move",
-                {
-                    "entity_id": self.entity_id,
-                    "direction": direction,
-                    "rate": remote.rate,
-                },
-                blocking=True,
-            )
+            if self.command_topic:
+                await self._async_publish(
+                    {
+                        f"{attribute}_move": remote.rate
+                        if direction == "up"
+                        else -remote.rate
+                    }
+                )
+            else:
+                await self.hass.services.async_call(
+                    MATTER_LEVEL,
+                    "move",
+                    {
+                        "entity_id": self.entity_id,
+                        "direction": direction,
+                        "rate": remote.rate,
+                    },
+                    blocking=True,
+                )
         except (HomeAssistantError, TimeoutError) as err:
-            _LOGGER.error("Move failed for %s: %s", self.entity_id, err)
+            _LOGGER.error("Move failed for %s: %s", self.address, err)
             # A device may have received Move even when its reply is lost.
             await self._async_stop()
+            return False
+        return True
 
     async def _async_stop(self) -> bool:
         hold = self._hold
@@ -140,11 +184,14 @@ class MatterLight:
             return True
 
         try:
-            await self.hass.services.async_call(
-                MATTER_LEVEL, "stop", {"entity_id": self.entity_id}, blocking=True
-            )
+            if self.command_topic:
+                await self._async_publish({f"{hold.attribute}_move": "stop"})
+            else:
+                await self.hass.services.async_call(
+                    MATTER_LEVEL, "stop", {"entity_id": self.entity_id}, blocking=True
+                )
         except (HomeAssistantError, TimeoutError) as err:
-            _LOGGER.warning("Stop failed for %s: %s", self.entity_id, err)
+            _LOGGER.warning("Stop failed for %s: %s", self.address, err)
             return False
 
         if hold.timer is not None:
@@ -160,7 +207,7 @@ class MatterLight:
         def elapsed() -> None:
             self.hass.async_create_task(
                 self._async_stop_if_current(hold, retry),
-                f"Super Controller hold timeout for {self.entity_id}",
+                f"Super Controller hold timeout for {self.address}",
             )
 
         hold.timer = self.hass.loop.call_later(delay, elapsed)
@@ -187,11 +234,37 @@ class MatterLight:
             blocking = False
 
         try:
-            await self.hass.services.async_call(
-                domain, service, {"entity_id": target, **data}, blocking=blocking
-            )
+            if self.command_topic and domain == "light":
+                await self._async_publish(self._z2m_light_command(service, data))
+            else:
+                await self.hass.services.async_call(
+                    domain, service, {"entity_id": target, **data}, blocking=blocking
+                )
         except (HomeAssistantError, TimeoutError) as err:
-            _LOGGER.warning("%s.%s failed for %s: %s", domain, service, target, err)
+            _LOGGER.warning(
+                "%s.%s failed for %s: %s", domain, service, self.address, err
+            )
+
+    @staticmethod
+    def _z2m_light_command(service: str, data: dict[str, int]) -> dict[str, str | int]:
+        if "brightness_step_pct" in data:
+            return {"brightness_step": round(data["brightness_step_pct"] * 254 / 100)}
+        if "brightness_pct" in data:
+            return {
+                "state": "ON",
+                "brightness": round(data["brightness_pct"] * 254 / 100),
+            }
+        if "brightness" in data:
+            return {"state": "ON", "brightness": round(data["brightness"] * 254 / 255)}
+        if "color_temp_step" in data:
+            return {"color_temp_step": data["color_temp_step"]}
+        return {"state": _MQTT_POWER[service], **data}
+
+    async def _async_publish(self, payload: dict[str, str | int]) -> None:
+        assert self.command_topic is not None
+        await mqtt.async_publish(
+            self.hass, self.command_topic, json.dumps(payload), qos=0, retain=False
+        )
 
 
 class ZigbeeController:
@@ -205,7 +278,7 @@ class ZigbeeController:
         topic: str,
         model: str,
         profile: ControllerProfile,
-        target: MatterLight | None,
+        target: LightTarget | None,
         rate: int,
         max_hold: int,
         off_override: str | None,
@@ -221,7 +294,7 @@ class ZigbeeController:
         self.max_hold = max_hold
         self.off_override = off_override
         self.closed = False
-        self.next_direction = "up"
+        self.next_direction: dict[str, str] = {}
         self._last_tap: tuple[str, float] | None = None
         self._pending_tap: tuple[str, dict[str, Any], asyncio.TimerHandle] | None = None
         self._gesture_scripts = {
@@ -275,7 +348,10 @@ class ZigbeeController:
             return
 
         actions = self.profile.actions_for(gesture)
-        action = actions.get("Light") or actions.get("Zigbee2MQTT Light")
+        if self.target and self.target.command_topic:
+            action = actions.get("Zigbee2MQTT Light") or actions.get("Light")
+        else:
+            action = actions.get("Light") or actions.get("Zigbee2MQTT Light")
         if gesture in self._gesture_scripts:
             # Engage the native stop even if release has an override or is disabled.
             if action == "release" and self.target is not None:
@@ -314,6 +390,9 @@ class ZigbeeController:
                 {
                     "controller": self._action_data(gesture, actions, payload),
                     "target_entity_id": self.target.entity_id if self.target else None,
+                    "target_command_topic": self.target.command_topic
+                    if self.target
+                    else None,
                 },
                 context=Context(),
             )
