@@ -85,15 +85,14 @@
         "menu_options": {
           "light_settings": "Light settings",
           "button_actions": "Button actions",
-          "discover_light": "Find a Zigbee2MQTT light or group",
-          "hold_targets": "Hold targets"
+          "discover_light": "Find a Zigbee2MQTT light or group"
         }
       },
       "button_actions": {
         "title": "Button actions",
-        "description": "Choose a gesture. An asterisk marks a saved override.",
-        "data": {
-          "gesture": "Gesture"
+        "menu_options": {
+          "edit_gesture": "Edit a gesture",
+          "hold_targets": "Hold targets"
         }
       },
       "action_mode": {
@@ -138,6 +137,13 @@
         },
         "data_description": {
           "hold_z2m_topics": "Choose a discovered light or group, or enter its full MQTT topic."
+        }
+      },
+      "edit_gesture": {
+        "title": "Edit a gesture",
+        "description": "Choose a gesture. An asterisk marks a saved override.",
+        "data": {
+          "gesture": "Gesture"
         }
       }
     },

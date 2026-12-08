@@ -61,7 +61,8 @@ custom configurations.
 
 ## Gesture overrides
 
-The options flow separates **Light settings** from **Button actions**. The
+Under **Button actions**, **Edit a gesture** configures one gesture and
+**Hold targets** configures the shared brightness-hold targets. The
 `gesture_actions` options object is keyed by raw gesture ID (or the derived
 RODRET `double_on` and `double_off`). An absent key uses the profile default,
 `null` disables the built-in action, and a non-empty list holds a Home Assistant

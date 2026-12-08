@@ -269,7 +269,6 @@ class SuperControllerOptions(OptionsFlowWithReload):
             menu_options=[
                 "light_settings",
                 "discover_light",
-                "hold_targets",
                 "button_actions",
             ],
         )
@@ -457,6 +456,14 @@ class SuperControllerOptions(OptionsFlowWithReload):
     async def async_step_button_actions(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Show the menu for individual gestures and shared hold targets."""
+        return self.async_show_menu(
+            step_id="button_actions", menu_options=["edit_gesture", "hold_targets"]
+        )
+
+    async def async_step_edit_gesture(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Choose the gesture to customize."""
         model = self.config_entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
         profiles = await self.hass.async_add_executor_job(load_profiles)
@@ -469,7 +476,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
 
         overrides = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {})
         return self.async_show_form(
-            step_id="button_actions",
+            step_id="edit_gesture",
             data_schema=_forms.Schema(
                 {
                     _forms.Required("gesture"): selector.SelectSelector(

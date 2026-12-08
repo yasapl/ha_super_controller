@@ -52,7 +52,7 @@ Light settings**.
 
 ## Dim several lights with one remote
 
-Open **Configure → Hold targets** to select several Matter lights,
+Open **Configure → Button actions → Hold targets** to select several Matter lights,
 Zigbee2MQTT lights or groups, or a mix of both. Brightness holds go to the
 selected targets and release stops the holds this remote started. The target
 list applies to brightness holds only.
@@ -66,7 +66,7 @@ timeout under **Light settings**.
 ## Configure button actions
 
 Open **Settings → Devices & services → Super Controller → Configure → Button
-actions**. Choose a gesture, then select how it should behave.
+actions → Edit a gesture**. Choose a gesture, then select how it should behave.
 
 | Option | Behaviour |
 | --- | --- |
