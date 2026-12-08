@@ -1,4 +1,4 @@
-"""Handle IKEA RODRET gestures and native Matter light commands."""
+"""Handle Zigbee2MQTT gestures and native Matter light commands."""
 
 from __future__ import annotations
 
@@ -7,18 +7,29 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components import mqtt
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import MATTER_LEVEL
+from .const import EVENT_ACTION, MATTER_LEVEL
+from .profiles import DEFAULT_PROFILE, ControllerProfile
 
 _LOGGER = logging.getLogger(__name__)
 
-_TAPS = {"on": "turn_on", "off": "turn_off"}
-_HOLDS = {"brightness_move_up": "up", "brightness_move_down": "down"}
-_RELEASE = "brightness_stop"
+_LIGHT_COMMANDS = {
+    "on": ("turn_on", {}),
+    "off": ("turn_off", {}),
+    "toggle": ("toggle", {}),
+    "click_brightness_up": ("turn_on", {"brightness_step_pct": 10}),
+    "click_brightness_down": ("turn_on", {"brightness_step_pct": -10}),
+    "on_full_brightness": ("turn_on", {"brightness": 255}),
+    "on_min_brightness": ("turn_on", {"brightness": 1}),
+    "set_half_brightness": ("turn_on", {"brightness_pct": 50}),
+}
+_HOLDS = {"hold_brightness_up": "up", "hold_brightness_down": "down"}
+_DOUBLE_PRESS_SECONDS = 0.35
 _STOP_RETRY_DELAY = 1
 
 
@@ -40,18 +51,48 @@ class MatterLight:
         self.lock = asyncio.Lock()
         self._hold: ActiveHold | None = None
 
-    async def async_handle(self, remote: RodretController, gesture: str) -> None:
+    async def async_handle(
+        self, remote: ZigbeeController, action: str, payload: dict[str, Any]
+    ) -> None:
         """Serialize MQTT gestures and timeout callbacks for this light."""
         async with self.lock:
             if remote.closed:
                 return
 
-            if gesture == _RELEASE:
+            if action == "release":
                 await self._async_release(remote.entry_id)
-            elif gesture in _HOLDS:
-                await self._async_move(remote, _HOLDS[gesture])
-            elif await self._async_stop():
-                await self._async_tap(_TAPS[gesture], remote.off_override)
+            elif action in _HOLDS:
+                await self._async_move(remote, _HOLDS[action])
+            elif action == "brightness_from_controller_angle":
+                angle = payload.get("action_rotation_angle")
+                if type(angle) in (int, float) and angle:
+                    await self._async_move(remote, "up" if angle > 0 else "down")
+            elif action == "hold_brightness_toggle":
+                hold = self._hold
+                if hold is None or hold.remote_id != remote.entry_id:
+                    direction = remote.next_direction
+                    await self._async_move(remote, direction)
+                    if (
+                        self._hold is not None
+                        and self._hold.remote_id == remote.entry_id
+                    ):
+                        remote.next_direction = "down" if direction == "up" else "up"
+            elif (
+                command := self._light_command(action, payload)
+            ) is not None and await self._async_stop():
+                service, data = command
+                await self._async_light_command(service, data, remote.off_override)
+
+    @staticmethod
+    def _light_command(
+        action: str, payload: dict[str, Any]
+    ) -> tuple[str, dict[str, int]] | None:
+        if action == "brightness_from_controller_level":
+            level = payload.get("action_level")
+            if type(level) is int and 0 <= level <= 254:
+                return "turn_on", {"brightness": round(level * 255 / 254)}
+            return None
+        return _LIGHT_COMMANDS.get(action)
 
     async def async_disconnect(self, remote_id: str) -> None:
         """Stop a hold owned by a remote being unloaded."""
@@ -62,7 +103,7 @@ class MatterLight:
         if self._hold is not None and self._hold.remote_id == remote_id:
             await self._async_stop()
 
-    async def _async_move(self, remote: RodretController, direction: str) -> None:
+    async def _async_move(self, remote: ZigbeeController, direction: str) -> None:
         hold = self._hold
         if (
             hold is not None
@@ -132,7 +173,9 @@ class MatterLight:
             if not await self._async_stop() and retry:
                 self._schedule_stop(hold, _STOP_RETRY_DELAY, retry=False)
 
-    async def _async_tap(self, service: str, off_override: str | None) -> None:
+    async def _async_light_command(
+        self, service: str, data: dict[str, int], off_override: str | None
+    ) -> None:
         domain = "light"
         target = self.entity_id
         blocking = True
@@ -144,40 +187,50 @@ class MatterLight:
 
         try:
             await self.hass.services.async_call(
-                domain, service, {"entity_id": target}, blocking=blocking
+                domain, service, {"entity_id": target, **data}, blocking=blocking
             )
         except (HomeAssistantError, TimeoutError) as err:
             _LOGGER.warning("%s.%s failed for %s: %s", domain, service, target, err)
 
 
-class RodretController:
+class ZigbeeController:
     """A single MQTT device subscription and its configured mappings."""
 
     def __init__(
         self,
         *,
+        hass: HomeAssistant,
         entry_id: str,
-        target: MatterLight,
+        topic: str,
+        model: str,
+        profile: ControllerProfile,
+        target: MatterLight | None,
         rate: int,
         max_hold: int,
         off_override: str | None,
     ) -> None:
+        self.hass = hass
         self.entry_id = entry_id
+        self.topic = topic
+        self.model = model
+        self.profile = profile
         self.target = target
         self.rate = rate
         self.max_hold = max_hold
         self.off_override = off_override
         self.closed = False
+        self.next_direction = "up"
+        self._last_tap: tuple[str, float] | None = None
         self._unsubscribe: Callable[[], None] | None = None
 
-    async def async_subscribe(self, topic: str) -> None:
+    async def async_subscribe(self) -> None:
         """Subscribe to the configured Zigbee2MQTT device topic."""
         self._unsubscribe = await mqtt.async_subscribe(
-            self.target.hass, topic, self.async_message
+            self.hass, self.topic, self.async_message
         )
 
     async def async_message(self, message: mqtt.ReceiveMessage) -> None:
-        """Ignore retained state and process documented RODRET actions."""
+        """Ignore retained state and route actions from the selected profile."""
         if self.closed or message.retain:
             return
         try:
@@ -188,10 +241,63 @@ class RodretController:
             return
 
         gesture = payload.get("action")
-        if isinstance(gesture, str) and (
-            gesture in _TAPS or gesture in _HOLDS or gesture == _RELEASE
+        if not isinstance(gesture, str) or not any(
+            gesture in actions for actions in self.profile.mappings.values()
         ):
-            await self.target.async_handle(self, gesture)
+            return
+
+        actions = self.profile.actions_for(gesture)
+        self._fire_action(gesture, actions, payload)
+        if self.model == DEFAULT_PROFILE:
+            self._detect_rodret_double_press(gesture, payload)
+        if self.target is None:
+            return
+
+        action = actions.get("Light") or actions.get("Zigbee2MQTT Light")
+        # This remote publishes discrete step events on short presses.
+        if self.model == "AdeoHRC99CZC045" and gesture in (
+            "brightness_step_up",
+            "brightness_step_down",
+        ):
+            action = f"click_brightness_{gesture.rsplit('_', 1)[1]}"
+        if action is not None:
+            await self.target.async_handle(self, action, payload)
+
+    @callback
+    def _fire_action(
+        self, gesture: str, actions: dict[str, str], payload: dict[str, Any]
+    ) -> None:
+        self.hass.bus.async_fire(
+            EVENT_ACTION,
+            {
+                "entry_id": self.entry_id,
+                "topic": self.topic,
+                "model": self.model,
+                "action": gesture,
+                "mappings": actions,
+                "payload": payload,
+            },
+        )
+
+    @callback
+    def _detect_rodret_double_press(
+        self, gesture: str, payload: dict[str, Any]
+    ) -> None:
+        if gesture not in ("on", "off"):
+            self._last_tap = None
+            return
+
+        now = self.hass.loop.time()
+        previous = self._last_tap
+        if (
+            previous is not None
+            and previous[0] == gesture
+            and now - previous[1] <= _DOUBLE_PRESS_SECONDS
+        ):
+            self._last_tap = None
+            self._fire_action(f"double_{gesture}", {}, payload)
+        else:
+            self._last_tap = (gesture, now)
 
     async def async_close(self, _event: Event | None = None) -> None:
         """Remove the subscription and stop movement started by this remote."""
@@ -201,4 +307,5 @@ class RodretController:
         if self._unsubscribe is not None:
             self._unsubscribe()
             self._unsubscribe = None
-        await self.target.async_disconnect(self.entry_id)
+        if self.target is not None:
+            await self.target.async_disconnect(self.entry_id)

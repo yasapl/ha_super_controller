@@ -10,3 +10,6 @@ DEFAULT_RATE = 50
 DEFAULT_MAX_HOLD = 10
 
 MATTER_LEVEL = "matter_level"
+
+CONF_PROFILE = "profile"
+EVENT_ACTION = "super_controller_action"

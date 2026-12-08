@@ -14,6 +14,7 @@ from .const import (
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
+    CONF_PROFILE,
     CONF_RATE,
     CONF_TOPIC,
     DEFAULT_MAX_HOLD,
@@ -21,38 +22,45 @@ from .const import (
     DOMAIN,
     MATTER_LEVEL,
 )
-from .controller import MatterLight, RodretController
+from .controller import MatterLight, ZigbeeController
+from .profiles import DEFAULT_PROFILE, load_profiles
 
-type SuperControllerEntry = ConfigEntry[RodretController]
+type SuperControllerEntry = ConfigEntry[ZigbeeController]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) -> bool:
     """Connect the configured remote to its target light."""
     if not await mqtt.async_wait_for_mqtt_client(hass):
         raise ConfigEntryNotReady("Waiting for the Home Assistant MQTT connection")
-    if not (
+    settings = entry.data | entry.options
+    light = settings.get(CONF_LIGHT)
+    if light and not (
         hass.services.has_service(MATTER_LEVEL, "move")
         and hass.services.has_service(MATTER_LEVEL, "stop")
     ):
         raise ConfigEntryNotReady("Waiting for Matter Level Control actions")
 
-    settings = entry.data | entry.options
-    light = settings[CONF_LIGHT]
-    lights = hass.data.get(DOMAIN)
-    if lights is None:
-        lights = hass.data[DOMAIN] = WeakValueDictionary[str, MatterLight]()
-    target = lights.get(light)
-    if target is None:
-        target = lights[light] = MatterLight(hass, light)
+    profiles = await hass.async_add_executor_job(load_profiles)
+    model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
+    target = None
+    if light:
+        lights = hass.data.setdefault(DOMAIN, WeakValueDictionary[str, MatterLight]())
+        target = lights.get(light)
+        if target is None:
+            target = lights[light] = MatterLight(hass, light)
 
-    remote = RodretController(
+    remote = ZigbeeController(
+        hass=hass,
         entry_id=entry.entry_id,
+        topic=entry.data[CONF_TOPIC],
+        model=model,
+        profile=profiles[model],
         target=target,
         rate=int(settings.get(CONF_RATE, DEFAULT_RATE)),
         max_hold=int(settings.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)),
         off_override=settings.get(CONF_OFF_OVERRIDE),
     )
-    await remote.async_subscribe(entry.data[CONF_TOPIC])
+    await remote.async_subscribe()
     entry.runtime_data = remote
     entry.async_on_unload(
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, remote.async_close)

@@ -1,16 +1,16 @@
 # Super Controller
 
-Map physical remote gestures to Home Assistant actions. The first controller
-profile uses an **IKEA RODRET E2201** paired with **Zigbee2MQTT** to control
-a **Matter light**.
+Map physical remote gestures to Home Assistant actions. Choose from 48
+Zigbee2MQTT controller profiles based on the ControllerX catalog. Use a Matter
+light for direct light control, or use the controller's events in automations.
 
 ## Requirements
 
 - Home Assistant with MQTT connected to the same broker as Zigbee2MQTT.
-- An IKEA RODRET paired with Zigbee2MQTT.
-- [Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
-  installed and configured in Home Assistant.
-- A Matter light in Home Assistant that supports Level Control Move and Stop.
+- A supported Zigbee2MQTT remote.
+- For direct light control, install and configure
+  [Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
+  and choose a Matter light that supports Move and Stop.
 
 ## Install
 
@@ -22,8 +22,9 @@ For a manual installation, copy `custom_components/super_controller` into
 Home Assistant's `custom_components` directory, restart Home Assistant, then
 open **Settings → Devices & services → Add integration → Super Controller**.
 
-In the setup flow, enter the remote's Zigbee2MQTT device topic (for example,
-`zigbee2mqtt/Kitchen RODRET`) and select the Matter light.
+In the setup flow, choose the controller model and enter its Zigbee2MQTT
+device topic (for example, `zigbee2mqtt/Kitchen RODRET`). Select a Matter
+light for direct control, or leave it empty to use automations.
 
 ## RODRET controls
 
@@ -34,6 +35,8 @@ In the setup flow, enter the remote's Zigbee2MQTT device topic (for example,
 | Hold ON | Start brightening |
 | Hold OFF | Start dimming |
 | Release either hold | Stop dimming |
+| Double tap ON | Emit `double_on` |
+| Double tap OFF | Emit `double_off` |
 
 Start with the light on when testing hold-to-dim. The light performs the
 brightness change after receiving a native Move command. Super Controller
@@ -44,6 +47,32 @@ Super Controller retries it once after one second.
 In **Configure**, you can change the target light, movement rate, or timeout.
 Select a scene or script to run on an OFF tap, or clear that selection to
 restore the light-off action.
+
+## Controller events
+
+Supported gestures emit `super_controller_action`. Event data includes the
+controller's `model`, MQTT `topic`, config `entry_id`, raw `action`,
+ControllerX `mappings` by target type, and original MQTT `payload`. For example,
+use this Home Assistant automation trigger for a RODRET double press:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: super_controller_action
+    event_data:
+      topic: zigbee2mqtt/Kitchen RODRET
+      action: double_on
+```
+
+A RODRET double press is two identical tap messages within 350 ms. The double
+event is additional, and each tap still runs its normal action. Use an
+event-only controller entry if an automation should own all tap behaviour.
+
+With a Matter light selected, supported profile defaults run on/off, toggle,
+brightness steps and presets, or native Move/Stop. Other mappings, including
+colour, covers and media, are available through events for automations.
+See the [bundled profiles](custom_components/super_controller/controllerx_profiles.json)
+for the exact models and actions available over Zigbee2MQTT.
 
 ## Development
 

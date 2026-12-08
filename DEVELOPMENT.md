@@ -12,6 +12,33 @@ is a separate integration that owns the native Matter commands. Super Controller
 calls its Home Assistant actions. The `feature/super-controller` branch in that
 repository is the original prototype and serves as historical reference.
 
+## Zigbee2MQTT profile expansion
+
+The development branch bundles all 48 model profiles with Zigbee2MQTT mappings
+in the pinned ControllerX catalog, including E2201. The setup flow stores a
+model ID in `profile`. Existing entries without it continue to use E2201.
+Entries can omit the Matter light and emit events with MQTT alone. For a selected
+light, the existing coordinator still owns native brightness movement.
+
+`profiles.py` loads `controllerx_profiles.json` in a worker thread. The catalog
+keeps ControllerX target-specific mapping names to make automations and
+upstream comparisons easier. Profiles do not execute ControllerX or require
+AppDaemon. A profile recognizes action keys even if they have no default
+mapping. Unsupported built-in light actions are available as automation events.
+The direct compatibility layer is focused on light power and brightness.
+ZHA and deCONZ use different transports and are outside this catalog.
+
+To refresh the snapshot, check out the desired ControllerX revision and run its
+`docs/gen_device_pages.py` with `apps/controllerx` on `PYTHONPATH` and the
+upstream documentation dependencies installed. From Super Controller, import
+the resulting catalog and review any dropped or renamed model and action IDs.
+
+```sh
+python scripts/import_controllerx_profiles.py \
+  /path/to/controllerx/docs/docs/controllers/devices.json \
+  <controllerx-commit>
+```
+
 ## Code map
 
 | Path | Responsibility |
@@ -26,7 +53,10 @@ repository is the original prototype and serves as historical reference.
 
 The MQTT client subscribes to the Zigbee2MQTT **device topic**, such as
 `zigbee2mqtt/Kitchen RODRET`. Expect a JSON object with an `action` field.
-Retained messages, malformed JSON, and unknown actions are ignored.
+Retained messages, malformed JSON, and actions absent from the model's profile
+are ignored. The gesture table below describes the RODRET defaults. Two
+matching taps within 350 ms also generate a `double_on` or `double_off` event
+without delaying individual tap actions.
 
 | Incoming action | Outgoing action |
 | --- | --- |
@@ -135,7 +165,7 @@ were not recorded.
   boundary. Reuse the per-light coordinator for native Matter movement so
   the new profile respects existing holds, releases, and timeouts.
 - Other input protocols, target types, or arbitrary gesture mappings are
-  future work. The current manifest and UI require MQTT and Matter Level Control.
+  future work. Direct Matter light control requires Matter Level Control.
 - On Home Assistant 2026.11 and later, use **Settings → Marketplace → Add
   from link** to add the repository for testing.
   When the repository has no GitHub release, the Marketplace uses the latest

@@ -1,0 +1,37 @@
+"""ControllerX Zigbee2MQTT profile definitions and lookup."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+DEFAULT_PROFILE = "E2201"
+
+
+@dataclass(frozen=True)
+class ControllerProfile:
+    """The actions published by one model and their ControllerX mappings."""
+
+    name: str
+    mappings: dict[str, dict[str, str | None]]
+
+    def actions_for(self, gesture: str) -> dict[str, str]:
+        """Get the upstream actions for each target type."""
+        return {
+            target: mapped
+            for target, actions in self.mappings.items()
+            if (mapped := actions.get(gesture)) is not None
+        }
+
+
+@cache
+def load_profiles() -> dict[str, ControllerProfile]:
+    """Load and cache the bundled catalog from a worker thread."""
+    path = Path(__file__).with_name("controllerx_profiles.json")
+    catalog = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        model: ControllerProfile(**profile)
+        for model, profile in catalog["profiles"].items()
+    }

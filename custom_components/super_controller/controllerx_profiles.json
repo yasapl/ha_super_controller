@@ -1,0 +1,1421 @@
+{
+  "profiles": {
+    "AdeoHRC99CZC045": {
+      "mappings": {
+        "Light": {
+          "brightness_step_down": "hold_brightness_down",
+          "brightness_step_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "color_hue_step_down": "hold_color_down",
+          "color_hue_step_up": "hold_color_up",
+          "color_saturation_step_down": "hold_color_down",
+          "color_saturation_step_up": "hold_color_up",
+          "color_stop": "release",
+          "color_temperature_step_down": "hold_colortemp_down",
+          "color_temperature_step_up": "hold_colortemp_up",
+          "off": "off",
+          "on": "on",
+          "scene_1": null,
+          "scene_2": null,
+          "scene_3": null,
+          "scene_4": null
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_step_down": "hold_brightness_down",
+          "brightness_step_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "color_hue_step_down": "hold_colortemp_down",
+          "color_hue_step_up": "hold_colortemp_up",
+          "color_saturation_step_down": "hold_colortemp_down",
+          "color_saturation_step_up": "hold_colortemp_up",
+          "color_stop": "release",
+          "color_temperature_step_down": "hold_colortemp_down",
+          "color_temperature_step_up": "hold_colortemp_up",
+          "off": "off",
+          "on": "on",
+          "scene_1": null,
+          "scene_2": null,
+          "scene_3": null,
+          "scene_4": null
+        }
+      },
+      "name": "ADEO HRC99CZC045"
+    },
+    "E1743": {
+      "mappings": {
+        "Cover": {
+          "brightness_move_down": "close",
+          "brightness_move_up": "open",
+          "brightness_stop": "stop",
+          "off": "toggle_close",
+          "on": "toggle_open"
+        },
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        },
+        "Media Player": {
+          "brightness_move_down": "hold_volume_down",
+          "brightness_move_up": "hold_volume_up",
+          "brightness_stop": "release",
+          "off": "next_track",
+          "on": "play_pause"
+        },
+        "Switch": {
+          "off": "off",
+          "on": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "IKEA E1743"
+    },
+    "E1744": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "on_min_brightness",
+          "brightness_step_up": "on_full_brightness",
+          "brightness_stop": "release",
+          "toggle": "toggle"
+        },
+        "Media Player": {
+          "brightness_move_down": "hold_volume_down",
+          "brightness_move_up": "hold_volume_up",
+          "brightness_step_down": "previous_track",
+          "brightness_step_up": "next_track",
+          "brightness_stop": "release",
+          "toggle": "play_pause"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "on_min_brightness",
+          "brightness_step_up": "on_full_brightness",
+          "brightness_stop": "release",
+          "toggle": "toggle"
+        }
+      },
+      "name": "IKEA E1744"
+    },
+    "E1766": {
+      "mappings": {
+        "Cover": {
+          "close": "toggle_close",
+          "open": "toggle_open",
+          "stop": "stop"
+        },
+        "Light": {
+          "close": "off",
+          "open": "on"
+        },
+        "Switch": {
+          "close": "off",
+          "open": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "close": "off",
+          "open": "on"
+        }
+      },
+      "name": "IKEA E1766"
+    },
+    "E1810": {
+      "mappings": {
+        "Light": {
+          "arrow_left_click": "click_color_down",
+          "arrow_left_hold": "hold_color_down",
+          "arrow_left_release": "release",
+          "arrow_right_click": "click_color_up",
+          "arrow_right_hold": "hold_color_up",
+          "arrow_right_release": "release",
+          "brightness_down_click": "click_brightness_down",
+          "brightness_down_hold": "hold_brightness_down",
+          "brightness_down_release": "release",
+          "brightness_up_click": "click_brightness_up",
+          "brightness_up_hold": "hold_brightness_up",
+          "brightness_up_release": "release",
+          "toggle": "toggle",
+          "toggle_hold": "sync"
+        },
+        "Media Player": {
+          "arrow_left_click": "previous_track",
+          "arrow_left_hold": "previous_source",
+          "arrow_right_click": "next_track",
+          "arrow_right_hold": "next_source",
+          "brightness_down_click": "click_volume_down",
+          "brightness_down_hold": "hold_volume_down",
+          "brightness_down_release": "release",
+          "brightness_up_click": "click_volume_up",
+          "brightness_up_hold": "hold_volume_up",
+          "brightness_up_release": "release",
+          "toggle": "play_pause"
+        },
+        "Zigbee2MQTT Light": {
+          "arrow_left_click": "click_colortemp_down",
+          "arrow_left_hold": "hold_colortemp_down",
+          "arrow_left_release": "release",
+          "arrow_right_click": "click_colortemp_up",
+          "arrow_right_hold": "hold_colortemp_up",
+          "arrow_right_release": "release",
+          "brightness_down_click": "click_brightness_down",
+          "brightness_down_hold": "hold_brightness_down",
+          "brightness_down_release": "release",
+          "brightness_up_click": "click_brightness_up",
+          "brightness_up_hold": "hold_brightness_up",
+          "brightness_up_release": "release",
+          "toggle": "toggle",
+          "toggle_hold": "on_full_brightness"
+        }
+      },
+      "name": "IKEA E1810"
+    },
+    "E1812": {
+      "mappings": {
+        "Light": {
+          "brightness_move_up": "hold_brightness_toggle",
+          "brightness_stop": "release",
+          "on": "toggle"
+        },
+        "Switch": {
+          "on": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_up": "hold_brightness_toggle",
+          "brightness_stop": "release",
+          "on": "toggle"
+        }
+      },
+      "name": "IKEA E1812"
+    },
+    "E1EG7F": {
+      "mappings": {
+        "Light": {
+          "down": "click_brightness_down",
+          "down_long": "on_min_brightness",
+          "off": "off",
+          "off_double": "on_min_color_temp",
+          "off_long": "click_color_down",
+          "on": "on",
+          "on_double": "on_full_color_temp",
+          "on_long": "click_color_up",
+          "up": "click_brightness_up",
+          "up_long": "on_full_brightness"
+        },
+        "Zigbee2MQTT Light": {
+          "down": "click_brightness_down",
+          "down_long": "on_min_brightness",
+          "off": "off",
+          "off_double": "on_min_color_temp",
+          "off_long": "click_colortemp_down",
+          "on": "on",
+          "on_double": "on_full_color_temp",
+          "on_long": "click_colortemp_up",
+          "up": "click_brightness_up",
+          "up_long": "on_full_brightness"
+        }
+      },
+      "name": "Sengled E1EG7F"
+    },
+    "E2002": {
+      "mappings": {
+        "Light": {
+          "arrow_left_click": "click_color_down",
+          "arrow_left_hold": "hold_color_down",
+          "arrow_left_release": "release",
+          "arrow_right_click": "click_color_up",
+          "arrow_right_hold": "hold_color_up",
+          "arrow_right_release": "release",
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        },
+        "Media Player": {
+          "arrow_left_click": "previous_track",
+          "arrow_left_hold": "previous_source",
+          "arrow_left_release": "release",
+          "arrow_right_click": "next_track",
+          "arrow_right_hold": "next_source",
+          "arrow_right_release": "release",
+          "brightness_move_down": "hold_volume_down",
+          "brightness_move_up": "hold_volume_up",
+          "brightness_stop": "release",
+          "off": "click_volume_down",
+          "on": "play_pause"
+        },
+        "Zigbee2MQTT Light": {
+          "arrow_left_click": "click_colortemp_down",
+          "arrow_left_hold": "hold_colortemp_down",
+          "arrow_left_release": "release",
+          "arrow_right_click": "click_colortemp_up",
+          "arrow_right_hold": "hold_colortemp_up",
+          "arrow_right_release": "release",
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "IKEA E2002"
+    },
+    "E2123": {
+      "mappings": {
+        "Media Player": {
+          "dots_1_initial_press": "previous_source",
+          "dots_2_initial_press": "next_source",
+          "play_pause": "play_pause",
+          "toggle": "play_pause",
+          "track_next": "next_track",
+          "track_previous": "previous_track",
+          "volume_down": "click_volume_down",
+          "volume_down_hold": "click_volume_down",
+          "volume_up": "click_volume_up",
+          "volume_up_hold": "click_volume_up"
+        }
+      },
+      "name": "IKEA E2123"
+    },
+    "E2201": {
+      "mappings": {
+        "Cover": {
+          "brightness_move_down": "close",
+          "brightness_move_up": "open",
+          "brightness_stop": "stop",
+          "off": "toggle_close",
+          "on": "toggle_open"
+        },
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        },
+        "Media Player": {
+          "brightness_move_down": "hold_volume_down",
+          "brightness_move_up": "hold_volume_up",
+          "brightness_stop": "release",
+          "off": "next_track",
+          "on": "play_pause"
+        },
+        "Switch": {
+          "off": "off",
+          "on": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "IKEA E2201"
+    },
+    "E2213": {
+      "mappings": {
+        "Light": {
+          "1_double_press": "hold_color_up",
+          "1_long_press": "hold_brightness_up",
+          "1_long_release": "release",
+          "1_short_release": "on",
+          "2_double_press": "hold_color_down",
+          "2_long_press": "hold_brightness_down",
+          "2_long_release": "release",
+          "2_short_release": "off"
+        },
+        "Zigbee2MQTT Light": {
+          "1_double_press": "hold_colortemp_up",
+          "1_long_press": "hold_brightness_up",
+          "1_long_release": "release",
+          "1_short_release": "on",
+          "2_double_press": "hold_colortemp_down",
+          "2_long_press": "hold_brightness_down",
+          "2_long_release": "release",
+          "2_short_release": "off"
+        }
+      },
+      "name": "IKEA E2213"
+    },
+    "HG06323": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "Livarno HG06323"
+    },
+    "HueDimmer": {
+      "mappings": {
+        "Light": {
+          "down_hold": "hold_brightness_down",
+          "down_hold_release": "release",
+          "down_press_release": "click_brightness_down",
+          "off_hold": "hold_color_down",
+          "off_hold_release": "release",
+          "off_press_release": "off",
+          "on_hold": "hold_color_up",
+          "on_hold_release": "release",
+          "on_press_release": "on",
+          "up_hold": "hold_brightness_up",
+          "up_hold_release": "release",
+          "up_press_release": "click_brightness_up"
+        },
+        "Zigbee2MQTT Light": {
+          "down_hold": "hold_brightness_down",
+          "down_hold_release": "release",
+          "down_press_release": "click_brightness_down",
+          "off_hold": "hold_colortemp_down",
+          "off_hold_release": "release",
+          "off_press_release": "off",
+          "on_hold": "hold_colortemp_up",
+          "on_hold_release": "release",
+          "on_press_release": "on",
+          "up_hold": "hold_brightness_up",
+          "up_hold_release": "release",
+          "up_press_release": "click_brightness_up"
+        }
+      },
+      "name": "Philips HueDimmer"
+    },
+    "HueSmartButton": {
+      "mappings": {
+        "Light": {
+          "hold": "hold_brightness_toggle",
+          "off": "toggle",
+          "on": "toggle",
+          "release": "release"
+        },
+        "Zigbee2MQTT Light": {
+          "hold": "hold_brightness_toggle",
+          "off": "toggle",
+          "on": "toggle",
+          "release": "release"
+        }
+      },
+      "name": "Philips HueSmartButton"
+    },
+    "ICTCG1": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_to_level": "brightness_from_controller_level",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release"
+        },
+        "Media Player": {
+          "brightness_move_down": "hold_volume_down",
+          "brightness_move_up": "hold_volume_up",
+          "brightness_stop": "release"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_to_level": "brightness_from_controller_level",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release"
+        }
+      },
+      "name": "IKEA ICTCG1"
+    },
+    "Legrand600083": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "Legrand 600083"
+    },
+    "Legrand600088": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down_left": "hold_color_down",
+          "brightness_move_down_right": "hold_brightness_down",
+          "brightness_move_up_left": "hold_color_up",
+          "brightness_move_up_right": "hold_brightness_up",
+          "brightness_stop_left": "release",
+          "brightness_stop_right": "release",
+          "off_left": "off",
+          "off_right": "on_min_brightness",
+          "on_left": "on",
+          "on_right": "on_full_brightness"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down_left": "hold_colortemp_down",
+          "brightness_move_down_right": "hold_brightness_down",
+          "brightness_move_up_left": "hold_colortemp_up",
+          "brightness_move_up_right": "hold_brightness_up",
+          "brightness_stop_left": "release",
+          "brightness_stop_right": "release",
+          "off_left": "off",
+          "off_right": "on_min_brightness",
+          "on_left": "on",
+          "on_right": "on_full_brightness"
+        }
+      },
+      "name": "Legrand 600088"
+    },
+    "MFKZQ01LM": {
+      "mappings": {
+        "Light": {
+          "flip180": "click_color_up",
+          "flip90": "click_color_down",
+          "rotate_left": "click_brightness_down",
+          "rotate_right": "click_brightness_up",
+          "shake": "on_min_brightness",
+          "slide": "on_full_brightness",
+          "tap": "toggle"
+        }
+      },
+      "name": "Aqara MFKZQ01LM"
+    },
+    "MLI404002": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "brightness_stop": "release",
+          "off": "toggle",
+          "on": "toggle",
+          "recall_1": "on_full_brightness"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "brightness_stop": "release",
+          "off": "toggle",
+          "on": "toggle",
+          "recall_1": "on_full_brightness"
+        }
+      },
+      "name": "Müller Licht MLI404002"
+    },
+    "MLI404011": {
+      "mappings": {
+        "Light": {
+          "brightness_down_click": "click_brightness_down",
+          "brightness_down_hold": "hold_brightness_down",
+          "brightness_down_release": "release",
+          "brightness_up_click": "click_brightness_up",
+          "brightness_up_hold": "hold_brightness_up",
+          "brightness_up_release": "release",
+          "color_temp": "colortemp_from_controller",
+          "color_wheel": "xycolor_from_controller",
+          "off": "toggle",
+          "on": "toggle",
+          "scene_1": null,
+          "scene_2": null,
+          "scene_3": null,
+          "scene_4": null,
+          "scene_5": null,
+          "scene_6": null
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_down_click": "click_brightness_down",
+          "brightness_down_hold": "hold_brightness_down",
+          "brightness_down_release": "release",
+          "brightness_up_click": "click_brightness_up",
+          "brightness_up_hold": "hold_brightness_up",
+          "brightness_up_release": "release",
+          "color_temp": "colortemp_from_controller",
+          "color_wheel": "xycolor_from_controller",
+          "off": "toggle",
+          "on": "toggle",
+          "scene_1": null,
+          "scene_2": null,
+          "scene_3": null,
+          "scene_4": null,
+          "scene_5": null,
+          "scene_6": null
+        }
+      },
+      "name": "Müller Licht MLI404011"
+    },
+    "Namron4512773": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down_l1": "hold_brightness_down",
+          "brightness_move_down_l2": "hold_brightness_down",
+          "brightness_move_down_l3": "hold_brightness_down",
+          "brightness_move_down_l4": "hold_brightness_down",
+          "brightness_move_up_l1": "hold_brightness_up",
+          "brightness_move_up_l2": "hold_brightness_up",
+          "brightness_move_up_l3": "hold_brightness_up",
+          "brightness_move_up_l4": "hold_brightness_up",
+          "brightness_stop_l1": "release",
+          "brightness_stop_l2": "release",
+          "brightness_stop_l3": "release",
+          "brightness_stop_l4": "release",
+          "off_l1": "off",
+          "off_l2": "off",
+          "off_l3": "off",
+          "off_l4": "off",
+          "on_l1": "on",
+          "on_l2": "on",
+          "on_l3": "on",
+          "on_l4": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down_l1": "hold_brightness_down",
+          "brightness_move_down_l2": "hold_brightness_down",
+          "brightness_move_down_l3": "hold_brightness_down",
+          "brightness_move_down_l4": "hold_brightness_down",
+          "brightness_move_up_l1": "hold_brightness_up",
+          "brightness_move_up_l2": "hold_brightness_up",
+          "brightness_move_up_l3": "hold_brightness_up",
+          "brightness_move_up_l4": "hold_brightness_up",
+          "brightness_stop_l1": "release",
+          "brightness_stop_l2": "release",
+          "brightness_stop_l3": "release",
+          "brightness_stop_l4": "release",
+          "off_l1": "off",
+          "off_l2": "off",
+          "off_l3": "off",
+          "off_l4": "off",
+          "on_l1": "on",
+          "on_l2": "on",
+          "on_l3": "on",
+          "on_l4": "on"
+        }
+      },
+      "name": "Namron 4512773"
+    },
+    "PTM215X": {
+      "mappings": {
+        "Light": {
+          "press_1": "on",
+          "press_1_and_3": "on_full_color_temp",
+          "press_2": "off",
+          "press_2_and_4": "on_min_color_temp",
+          "press_3": "on_full_brightness",
+          "press_4": "on_min_brightness",
+          "press_energy_bar": "sync",
+          "release_1": "release",
+          "release_1_and_3": "release",
+          "release_2": "release",
+          "release_2_and_4": "release",
+          "release_3": "release",
+          "release_4": "release"
+        }
+      },
+      "name": "Philips PTM215X"
+    },
+    "Philips929002398602": {
+      "mappings": {
+        "Light": {
+          "down_hold": "hold_brightness_down",
+          "down_hold_release": "release",
+          "down_press_release": "click_brightness_down",
+          "off_hold": "hold_color_down",
+          "off_hold_release": "release",
+          "off_press_release": "click_color_up",
+          "on_hold": "toggle",
+          "on_hold_release": "release",
+          "on_press_release": "toggle",
+          "up_hold": "hold_brightness_up",
+          "up_hold_release": "release",
+          "up_press_release": "click_brightness_up"
+        },
+        "Zigbee2MQTT Light": {
+          "down_hold": "hold_brightness_down",
+          "down_hold_release": "release",
+          "down_press_release": "click_brightness_down",
+          "off_hold": "hold_colortemp_down",
+          "off_hold_release": "release",
+          "off_press_release": "off",
+          "on_hold": "hold_colortemp_up",
+          "on_hold_release": "release",
+          "on_press_release": "on",
+          "up_hold": "hold_brightness_up",
+          "up_hold_release": "release",
+          "up_press_release": "click_brightness_up"
+        }
+      },
+      "name": "Philips 929002398602"
+    },
+    "Philips929003017102": {
+      "mappings": {
+        "Light": {
+          "left_hold": "hold_brightness_toggle",
+          "left_hold_release": "release",
+          "left_press_release": "toggle",
+          "right_hold": "hold_brightness_toggle",
+          "right_hold_release": "release",
+          "right_press_release": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "left_hold": "hold_brightness_toggle",
+          "left_hold_release": "release",
+          "left_press_release": "toggle",
+          "right_hold": "hold_brightness_toggle",
+          "right_hold_release": "release",
+          "right_press_release": "toggle"
+        }
+      },
+      "name": "Philips 929003017102"
+    },
+    "PhilipsRDM002": {
+      "mappings": {
+        "Light": {
+          "button_1_hold": "hold_brightness_down",
+          "button_1_hold_release": "release",
+          "button_1_press_release": "off",
+          "button_2_hold": "hold_brightness_up",
+          "button_2_hold_release": "release",
+          "button_2_press_release": "on",
+          "button_3_hold": "hold_color_down",
+          "button_3_hold_release": "release",
+          "button_3_press_release": "click_color_down",
+          "button_4_hold": "hold_color_up",
+          "button_4_hold_release": "release",
+          "button_4_press_release": "click_color_up",
+          "dial_rotate_left_fast": "on_min_brightness",
+          "dial_rotate_left_slow": "on_min_color_temp",
+          "dial_rotate_left_step": "click_brightness_down",
+          "dial_rotate_right_fast": "on_full_brightness",
+          "dial_rotate_right_slow": "on_full_color_temp",
+          "dial_rotate_right_step": "click_brightness_up"
+        },
+        "Zigbee2MQTT Light": {
+          "button_1_hold": "hold_brightness_down",
+          "button_1_hold_release": "release",
+          "button_1_press_release": "off",
+          "button_2_hold": "hold_brightness_up",
+          "button_2_hold_release": "release",
+          "button_2_press_release": "on",
+          "button_3_hold": "hold_colortemp_down",
+          "button_3_hold_release": "release",
+          "button_3_press_release": "click_colortemp_down",
+          "button_4_hold": "hold_colortemp_up",
+          "button_4_hold_release": "release",
+          "button_4_press_release": "click_colortemp_up",
+          "dial_rotate_left_fast": "on_min_brightness",
+          "dial_rotate_left_slow": "on_min_color_temp",
+          "dial_rotate_left_step": "click_brightness_down",
+          "dial_rotate_right_fast": "on_full_brightness",
+          "dial_rotate_right_slow": "on_full_color_temp",
+          "dial_rotate_right_step": "click_brightness_up"
+        }
+      },
+      "name": "Philips RDM002"
+    },
+    "Prolight5412748727388": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_to_level": "brightness_from_controller_level",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "color_move": "xycolor_from_controller",
+          "color_temperature_move": "colortemp_from_controller",
+          "color_temperature_move_down": "click_colortemp_down",
+          "color_temperature_move_up": "click_colortemp_up",
+          "off": "off",
+          "on": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_to_level": "brightness_from_controller_level",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "color_move": "xycolor_from_controller",
+          "color_temperature_move": "colortemp_from_controller",
+          "color_temperature_move_down": "click_colortemp_down",
+          "color_temperature_move_up": "click_colortemp_up",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "Prolight 5412748727388"
+    },
+    "ROB2000070": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down_1": "hold_brightness_down",
+          "brightness_move_down_2": "hold_brightness_down",
+          "brightness_move_down_3": "hold_brightness_down",
+          "brightness_move_down_4": "hold_brightness_down",
+          "brightness_move_up_1": "hold_brightness_up",
+          "brightness_move_up_2": "hold_brightness_up",
+          "brightness_move_up_3": "hold_brightness_up",
+          "brightness_move_up_4": "hold_brightness_up",
+          "brightness_stop_1": "release",
+          "brightness_stop_2": "release",
+          "brightness_stop_3": "release",
+          "brightness_stop_4": "release",
+          "off_1": "off",
+          "off_2": "off",
+          "off_3": "off",
+          "off_4": "off",
+          "on_1": "on",
+          "on_2": "on",
+          "on_3": "on",
+          "on_4": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down_1": "hold_brightness_down",
+          "brightness_move_down_2": "hold_brightness_down",
+          "brightness_move_down_3": "hold_brightness_down",
+          "brightness_move_down_4": "hold_brightness_down",
+          "brightness_move_up_1": "hold_brightness_up",
+          "brightness_move_up_2": "hold_brightness_up",
+          "brightness_move_up_3": "hold_brightness_up",
+          "brightness_move_up_4": "hold_brightness_up",
+          "brightness_stop_1": "release",
+          "brightness_stop_2": "release",
+          "brightness_stop_3": "release",
+          "brightness_stop_4": "release",
+          "off_1": "off",
+          "off_2": "off",
+          "off_3": "off",
+          "off_4": "off",
+          "on_1": "on",
+          "on_2": "on",
+          "on_3": "on",
+          "on_4": "on"
+        }
+      },
+      "name": "ROBB ROB2000070"
+    },
+    "SNZB01": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "long": "on_min_brightness",
+          "single": "toggle"
+        }
+      },
+      "name": "SONOFF SNZB01"
+    },
+    "SmartThingsButton": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "hold": "set_half_brightness",
+          "single": "toggle"
+        },
+        "Media Player": {
+          "double_click": "next_track",
+          "hold": "previous_track",
+          "single_click": "play_pause"
+        }
+      },
+      "name": "SmartThings Button"
+    },
+    "TS0043": {
+      "mappings": {
+        "Cover": {
+          "1_single": "open",
+          "2_single": "stop",
+          "3_single": "close"
+        },
+        "Light": {
+          "1_double": "click_brightness_up",
+          "1_hold": "click_brightness_down",
+          "1_single": "toggle",
+          "2_double": "click_brightness_up",
+          "2_hold": "click_brightness_down",
+          "2_single": "toggle",
+          "3_double": "click_brightness_up",
+          "3_hold": "click_brightness_down",
+          "3_single": "toggle"
+        }
+      },
+      "name": "Tuya TS0043"
+    },
+    "TS0044": {
+      "mappings": {
+        "Light": {
+          "1_double": "click_brightness_up",
+          "1_hold": "click_brightness_down",
+          "1_single": "toggle",
+          "2_double": "click_brightness_up",
+          "2_hold": "click_brightness_down",
+          "2_single": "toggle",
+          "3_double": "click_brightness_up",
+          "3_hold": "click_brightness_down",
+          "3_single": "toggle",
+          "4_double": "click_brightness_up",
+          "4_hold": "click_brightness_down",
+          "4_single": "toggle"
+        }
+      },
+      "name": "Tuya TS0044"
+    },
+    "TS0044F": {
+      "mappings": {
+        "Light": {
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "off": "toggle",
+          "on": "toggle"
+        }
+      },
+      "name": "Tuya TS0044F"
+    },
+    "TuYaERS10TZBVKAA": {
+      "mappings": {
+        "Light": {
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "color_temperature_step_down": "click_color_down",
+          "color_temperature_step_up": "click_color_up",
+          "double": "on_full_brightness",
+          "hold": "on_min_brightness",
+          "hue_move": "hold_brightness_toggle",
+          "hue_stop": "release",
+          "rotate_left": "click_brightness_down",
+          "rotate_right": "click_brightness_up",
+          "single": "toggle",
+          "toggle": "toggle"
+        },
+        "Media Player": {
+          "brightness_step_down": "click_volume_down",
+          "brightness_step_up": "click_volume_up",
+          "color_temperature_step_down": "previous_track",
+          "color_temperature_step_up": "next_track",
+          "double": "next_track",
+          "hold": "previous_track",
+          "hue_move": "hold_volume_up",
+          "hue_stop": "release",
+          "rotate_left": "click_volume_down",
+          "rotate_right": "click_volume_up",
+          "single": "play_pause",
+          "toggle": "play_pause"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "color_temperature_step_down": "click_colortemp_down",
+          "color_temperature_step_up": "click_colortemp_up",
+          "double": "on_full_brightness",
+          "hold": "on_min_brightness",
+          "hue_move": "hold_brightness_toggle",
+          "hue_stop": "release",
+          "rotate_left": "click_brightness_down",
+          "rotate_right": "click_brightness_up",
+          "single": "toggle",
+          "toggle": "toggle"
+        }
+      },
+      "name": "Tuya ERS10TZBVKAA"
+    },
+    "WXCJKG11LM": {
+      "mappings": {
+        "Light": {
+          "button_1_double": "on_min_brightness",
+          "button_1_hold": "hold_brightness_down",
+          "button_1_release": "release",
+          "button_1_single": "off",
+          "button_2_double": "on_full_brightness",
+          "button_2_hold": "hold_brightness_up",
+          "button_2_release": "release",
+          "button_2_single": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "button_1_double": "on_min_brightness",
+          "button_1_hold": "hold_brightness_down",
+          "button_1_release": "release",
+          "button_1_single": "off",
+          "button_2_double": "on_full_brightness",
+          "button_2_hold": "hold_brightness_up",
+          "button_2_release": "release",
+          "button_2_single": "on"
+        }
+      },
+      "name": "Aqara WXCJKG11LM"
+    },
+    "WXCJKG12LM": {
+      "mappings": {
+        "Light": {
+          "button_1_double": "on_min_color_temp",
+          "button_1_hold": "hold_color_down",
+          "button_1_release": "release",
+          "button_1_single": "off",
+          "button_1_triple": null,
+          "button_2_double": "on_full_color_temp",
+          "button_2_hold": "hold_color_up",
+          "button_2_release": "release",
+          "button_2_single": "on",
+          "button_2_triple": null,
+          "button_3_double": "on_min_brightness",
+          "button_3_hold": "hold_brightness_down",
+          "button_3_release": "release",
+          "button_3_single": "click_brightness_down",
+          "button_3_triple": null,
+          "button_4_double": "on_full_brightness",
+          "button_4_hold": "hold_brightness_up",
+          "button_4_release": "release",
+          "button_4_single": "click_brightness_up",
+          "button_4_triple": null
+        },
+        "Zigbee2MQTT Light": {
+          "button_1_double": "on_min_color_temp",
+          "button_1_hold": "hold_colortemp_down",
+          "button_1_release": "release",
+          "button_1_single": "off",
+          "button_1_triple": null,
+          "button_2_double": "on_full_color_temp",
+          "button_2_hold": "hold_colortemp_up",
+          "button_2_release": "release",
+          "button_2_single": "on",
+          "button_2_triple": null,
+          "button_3_double": "on_min_brightness",
+          "button_3_hold": "hold_brightness_down",
+          "button_3_release": "release",
+          "button_3_single": "click_brightness_down",
+          "button_3_triple": null,
+          "button_4_double": "on_full_brightness",
+          "button_4_hold": "hold_brightness_up",
+          "button_4_release": "release",
+          "button_4_single": "click_brightness_up",
+          "button_4_triple": null
+        }
+      },
+      "name": "Aqara WXCJKG12LM"
+    },
+    "WXCJKG13LM": {
+      "mappings": {
+        "Light": {
+          "button_1_double": "sync",
+          "button_1_hold": null,
+          "button_1_release": null,
+          "button_1_single": "off",
+          "button_1_triple": null,
+          "button_2_double": "sync",
+          "button_2_hold": null,
+          "button_2_release": null,
+          "button_2_single": "on",
+          "button_2_triple": null,
+          "button_3_double": "on_min_brightness",
+          "button_3_hold": "hold_brightness_down",
+          "button_3_release": "release",
+          "button_3_single": "click_brightness_down",
+          "button_3_triple": null,
+          "button_4_double": "on_full_brightness",
+          "button_4_hold": "hold_brightness_up",
+          "button_4_release": "release",
+          "button_4_single": "click_brightness_up",
+          "button_4_triple": null,
+          "button_5_double": "on_min_color_temp",
+          "button_5_hold": "hold_color_down",
+          "button_5_release": "release",
+          "button_5_single": "click_color_down",
+          "button_5_triple": null,
+          "button_6_double": "on_full_color_temp",
+          "button_6_hold": "hold_color_up",
+          "button_6_release": "release",
+          "button_6_single": "click_color_up",
+          "button_6_triple": null
+        },
+        "Media Player": {
+          "button_1_double": "mute",
+          "button_1_hold": "hold_volume_down",
+          "button_1_release": "release",
+          "button_1_single": "click_volume_down",
+          "button_1_triple": null,
+          "button_2_double": "play_pause",
+          "button_2_hold": "hold_volume_up",
+          "button_2_release": "release",
+          "button_2_single": "click_volume_up",
+          "button_2_triple": null,
+          "button_3_double": null,
+          "button_3_hold": null,
+          "button_3_release": null,
+          "button_3_single": "previous_track",
+          "button_3_triple": null,
+          "button_4_double": null,
+          "button_4_hold": null,
+          "button_4_release": null,
+          "button_4_single": "next_track",
+          "button_4_triple": null,
+          "button_5_double": null,
+          "button_5_hold": null,
+          "button_5_release": null,
+          "button_5_single": "previous_source",
+          "button_5_triple": null,
+          "button_6_double": null,
+          "button_6_hold": null,
+          "button_6_release": null,
+          "button_6_single": "next_source",
+          "button_6_triple": null
+        },
+        "Zigbee2MQTT Light": {
+          "button_1_double": "on_full_brightness",
+          "button_1_hold": null,
+          "button_1_release": null,
+          "button_1_single": "off",
+          "button_1_triple": null,
+          "button_2_double": "on_full_brightness",
+          "button_2_hold": null,
+          "button_2_release": null,
+          "button_2_single": "on",
+          "button_2_triple": null,
+          "button_3_double": "on_min_brightness",
+          "button_3_hold": "hold_brightness_down",
+          "button_3_release": "release",
+          "button_3_single": "click_brightness_down",
+          "button_3_triple": null,
+          "button_4_double": "on_full_brightness",
+          "button_4_hold": "hold_brightness_up",
+          "button_4_release": "release",
+          "button_4_single": "click_brightness_up",
+          "button_4_triple": null,
+          "button_5_double": "on_min_color_temp",
+          "button_5_hold": "hold_colortemp_down",
+          "button_5_release": "release",
+          "button_5_single": "click_colortemp_down",
+          "button_5_triple": null,
+          "button_6_double": "on_full_color_temp",
+          "button_6_hold": "hold_colortemp_up",
+          "button_6_release": "release",
+          "button_6_single": "click_colortemp_up",
+          "button_6_triple": null
+        }
+      },
+      "name": "Aqara WXCJKG13LM"
+    },
+    "WXKG01LM": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "many": null,
+          "quadruple": "set_half_brightness",
+          "release": "release",
+          "single": "toggle",
+          "triple": "on_min_brightness"
+        },
+        "Zigbee2MQTT Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "many": null,
+          "quadruple": "set_half_brightness",
+          "release": "release",
+          "single": "toggle",
+          "triple": "on_min_brightness"
+        }
+      },
+      "name": "Aqara WXKG01LM"
+    },
+    "WXKG02LM": {
+      "mappings": {
+        "Light": {
+          "double_both": "click_brightness_up",
+          "double_left": "click_brightness_up",
+          "double_right": "click_brightness_up",
+          "hold_both": "click_brightness_down",
+          "hold_left": "click_brightness_down",
+          "hold_right": "click_brightness_down",
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        },
+        "Switch": {
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "double_both": "click_brightness_up",
+          "double_left": "click_brightness_up",
+          "double_right": "click_brightness_up",
+          "hold_both": "click_brightness_down",
+          "hold_left": "click_brightness_down",
+          "hold_right": "click_brightness_down",
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        }
+      },
+      "name": "Aqara WXKG02LM"
+    },
+    "WXKG06LM": {
+      "mappings": {
+        "Light": {
+          "double": "click_brightness_up",
+          "hold": "click_brightness_up",
+          "single": "toggle"
+        },
+        "Switch": {
+          "single": "toggle"
+        }
+      },
+      "name": "Aqara WXKG06LM"
+    },
+    "WXKG07LM": {
+      "mappings": {
+        "Light": {
+          "double_both": "click_brightness_up",
+          "double_left": "click_brightness_up",
+          "double_right": "click_brightness_up",
+          "hold_both": "click_brightness_down",
+          "hold_left": "click_brightness_down",
+          "hold_right": "click_brightness_down",
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        },
+        "Switch": {
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "double_both": "click_brightness_up",
+          "double_left": "click_brightness_up",
+          "double_right": "click_brightness_up",
+          "hold_both": "click_brightness_down",
+          "hold_left": "click_brightness_down",
+          "hold_right": "click_brightness_down",
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        }
+      },
+      "name": "Aqara WXKG07LM"
+    },
+    "WXKG11LMRemote": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "release": "release",
+          "single": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "release": "release",
+          "single": "toggle"
+        }
+      },
+      "name": "Aqara WXKG11LMRemote"
+    },
+    "WXKG12LM": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "release": "release",
+          "shake": "on_min_brightness",
+          "single": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "release": "release",
+          "shake": "on_min_brightness",
+          "single": "toggle"
+        }
+      },
+      "name": "Aqara WXKG12LM"
+    },
+    "WXKG15LM": {
+      "mappings": {
+        "Light": {
+          "double_both": "click_brightness_up",
+          "double_left": "click_brightness_up",
+          "double_right": "click_brightness_up",
+          "hold_both": "on_full_brightness",
+          "hold_left": "on_full_brightness",
+          "hold_right": "on_full_brightness",
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle",
+          "triple_both": "click_brightness_down",
+          "triple_left": "click_brightness_down",
+          "triple_right": "click_brightness_down"
+        },
+        "Switch": {
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle"
+        },
+        "Zigbee2MQTT Light": {
+          "double_both": "click_brightness_up",
+          "double_left": "click_brightness_up",
+          "double_right": "click_brightness_up",
+          "hold_both": "on_full_brightness",
+          "hold_left": "on_full_brightness",
+          "hold_right": "on_full_brightness",
+          "single_both": "toggle",
+          "single_left": "toggle",
+          "single_right": "toggle",
+          "triple_both": "click_brightness_down",
+          "triple_left": "click_brightness_down",
+          "triple_right": "click_brightness_down"
+        }
+      },
+      "name": "Aqara WXKG15LM"
+    },
+    "Z31BRL": {
+      "mappings": {
+        "Light": {
+          "brightness_move_to_level": "brightness_from_controller_level"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_to_level": "brightness_from_controller_level"
+        }
+      },
+      "name": "Lutron Z31BRL"
+    },
+    "ZB3009": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "color_move": "xycolor_from_controller",
+          "color_temperature_move": "colortemp_from_controller",
+          "color_temperature_move_down": "click_colortemp_down",
+          "color_temperature_move_up": "click_colortemp_up",
+          "hue_move": null,
+          "off": "toggle",
+          "on": "toggle",
+          "recall_1": null,
+          "recall_2": null,
+          "recall_3": null
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_stop": "release",
+          "color_move": "xycolor_from_controller",
+          "color_temperature_move": "colortemp_from_controller",
+          "color_temperature_move_down": "click_colortemp_down",
+          "color_temperature_move_up": "click_colortemp_up",
+          "hue_move": null,
+          "off": "toggle",
+          "on": "toggle",
+          "recall_1": null,
+          "recall_2": null,
+          "recall_3": null
+        }
+      },
+      "name": "RGB Genie ZB3009"
+    },
+    "ZNXNKG02LM": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_color_toggle",
+          "release": "release",
+          "single": "toggle",
+          "start_rotating": "brightness_from_controller_angle",
+          "stop_rotating": "release"
+        },
+        "Media Player": {
+          "double": "next_track",
+          "hold": "previous_track",
+          "release": "release",
+          "single": "play_pause",
+          "start_rotating": "volume_from_controller_angle",
+          "stop_rotating": "release"
+        }
+      },
+      "name": "Aqara ZNXNKG02LM"
+    },
+    "ZS23000278": {
+      "mappings": {
+        "Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_to_level": "brightness_from_controller_level",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "brightness_stop": "release",
+          "color_move": "xycolor_from_controller",
+          "color_temperature_move": "colortemp_from_controller",
+          "color_temperature_move_down": "click_colortemp_down",
+          "color_temperature_move_up": "click_colortemp_up",
+          "off": "off",
+          "on": "on"
+        },
+        "Zigbee2MQTT Light": {
+          "brightness_move_down": "hold_brightness_down",
+          "brightness_move_to_level": "brightness_from_controller_level",
+          "brightness_move_up": "hold_brightness_up",
+          "brightness_step_down": "click_brightness_down",
+          "brightness_step_up": "click_brightness_up",
+          "brightness_stop": "release",
+          "color_move": "xycolor_from_controller",
+          "color_temperature_move": "colortemp_from_controller",
+          "color_temperature_move_down": "click_colortemp_down",
+          "color_temperature_move_up": "click_colortemp_up",
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "Linkind ZS23000278"
+    },
+    "ZYCT202": {
+      "mappings": {
+        "Light": {
+          "down-press": "hold_brightness_down",
+          "off": "off",
+          "on": "on",
+          "stop": "release",
+          "up-press": "hold_brightness_up"
+        },
+        "Media Player": {
+          "down-press": "hold_volume_down",
+          "off": "play_pause",
+          "on": "play_pause",
+          "stop": "release",
+          "up-press": "hold_volume_up"
+        },
+        "Zigbee2MQTT Light": {
+          "down-press": "hold_brightness_down",
+          "off": "off",
+          "on": "on",
+          "stop": "release",
+          "up-press": "hold_brightness_up"
+        }
+      },
+      "name": "Trust ZYCT202"
+    }
+  },
+  "source_commit": "ffbdd972d8d77050fa66d2aecc5c3ef9b4392b03"
+}
