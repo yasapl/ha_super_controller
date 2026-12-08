@@ -101,7 +101,8 @@
         "title": "Custom actions for {gesture}",
         "data": {
           "sequence": "Actions"
-        }
+        },
+        "description": "Add, edit, or reorder actions, then save them from the actions menu."
       },
       "discover_light": {
         "title": "Find a Zigbee2MQTT light or group",
@@ -141,14 +142,46 @@
         "data": {
           "gesture": "Gesture"
         }
+      },
+      "compose_actions": {
+        "title": "Actions for {gesture}",
+        "description": "Actions in this sequence: {count}. Add another action, edit the sequence, or save."
+      },
+      "add_zigbee_action": {
+        "title": "Zigbee2MQTT action for {gesture}",
+        "data": {
+          "operation": "Action",
+          "targets": "Zigbee2MQTT lights and groups",
+          "rate": "Movement rate"
+        },
+        "data_description": {
+          "targets": "Select one or more lights or groups. You can also enter a full MQTT topic.",
+          "rate": "Brightness units per second for Brighten and Dim."
+        }
+      },
+      "add_matter_action": {
+        "title": "Matter action for {gesture}",
+        "data": {
+          "operation": "Action",
+          "targets": "Matter lights",
+          "rate": "Movement rate"
+        },
+        "data_description": {
+          "targets": "Select one or more Matter lights.",
+          "rate": "Brightness units per second for Brighten and Dim."
+        }
+      },
+      "invalid_draft": {
+        "title": "Review this action sequence",
+        "description": "One or more actions in the sequence are invalid."
       }
     },
     "error": {
-      "empty_sequence": "Add at least one action.",
       "invalid_sequence": "The action sequence is invalid.",
       "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
-      "invalid_base_topic": "Enter a valid MQTT base topic without wildcards."
+      "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
+      "empty_targets": "Choose at least one target."
     }
   },
   "selector": {

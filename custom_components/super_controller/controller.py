@@ -39,6 +39,30 @@ _DOUBLE_PRESS_SECONDS = 0.35
 _STOP_RETRY_DELAY = 1
 
 
+_NATIVE_ACTIONS = {
+    f"{DOMAIN}.{SERVICE_ZIGBEE_MOVE}",
+    f"{DOMAIN}.{SERVICE_ZIGBEE_STOP}",
+    f"{MATTER_LEVEL}.move",
+    f"{MATTER_LEVEL}.stop",
+}
+
+
+def _is_native_sequence(actions: list[dict[str, Any]]) -> bool:
+    """Identify native transport sequences that must stay in gesture order."""
+    for action in actions:
+        if "parallel" in action:
+            if not all(
+                _is_native_sequence(branch["sequence"]) for branch in action["parallel"]
+            ):
+                return False
+        elif (service := action.get("action", action.get("service"))) is not None:
+            if not isinstance(service, str) or service not in _NATIVE_ACTIONS:
+                return False
+        else:
+            return False
+    return True
+
+
 @dataclass
 class ActiveHold:
     """Identify a hold even if a newer one starts before its timer runs."""
@@ -319,21 +343,10 @@ class ZigbeeController:
             )
             for gesture, sequence in gesture_actions.items()
         }
-        native_actions = {
-            f"{DOMAIN}.{SERVICE_ZIGBEE_MOVE}",
-            f"{DOMAIN}.{SERVICE_ZIGBEE_STOP}",
-            f"{MATTER_LEVEL}.move",
-            f"{MATTER_LEVEL}.stop",
-        }
         self._native_gestures = {
             gesture
             for gesture, sequence in gesture_actions.items()
-            if sequence
-            and all(
-                isinstance(service := action.get("action", action.get("service")), str)
-                and service in native_actions
-                for action in sequence
-            )
+            if sequence and _is_native_sequence(sequence)
         }
         self._native_action_lock = asyncio.Lock()
         self._unsubscribe: Callable[[], None] | None = None

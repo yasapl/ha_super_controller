@@ -32,6 +32,7 @@ from .const import (
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
+    MATTER_LEVEL,
     RODRET_DOUBLE_ACTIONS,
 )
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
@@ -41,13 +42,31 @@ from .z2m_discovery import (
     async_discover,
     valid_base_topic,
 )
-from .zigbee_light import command_topic
+from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, command_topic
 
 # Home Assistant uses either Voluptuous or Probatio depending on its version.
 _forms = getattr(data_entry_flow, "probatio", vol)
 _matter_light = selector.EntitySelector(
     selector.EntitySelectorConfig(domain="light", integration="matter")
 )
+_matter_lights = selector.EntitySelector(
+    selector.EntitySelectorConfig(domain="light", integration="matter", multiple=True)
+)
+_native_operations = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[
+            selector.SelectOptionDict(value="up", label="Brighten"),
+            selector.SelectOptionDict(value="down", label="Dim"),
+            selector.SelectOptionDict(value="stop", label="Stop"),
+        ],
+        mode=selector.SelectSelectorMode.LIST,
+    )
+)
+_native_defaults = {
+    "hold_brightness_up": "up",
+    "hold_brightness_down": "down",
+    "release": "stop",
+}
 
 
 def _target_errors(user_input: dict[str, Any], remote_topic: str) -> dict[str, str]:
@@ -251,6 +270,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
     """Edit the target settings or one gesture override."""
 
     _gesture: str
+    _draft_actions: list[dict[str, Any]]
     _discovered_targets: dict[str, str]
 
     async def async_step_init(
@@ -303,21 +323,13 @@ class SuperControllerOptions(OptionsFlowWithReload):
                     },
                 )
 
-        base = self._controller_base_topic()
-        choices: dict[str, str] = {}
-        if valid_base_topic(base):
-            choices = (await async_discover(self.hass, base, {})).targets
-
         selected = entry.options if user_input is None else user_input
-        for topic in selected.get(CONF_HOLD_Z2M_TOPICS, []):
-            choices.setdefault(topic, topic)
+        choices = await self._async_target_choices(
+            selected.get(CONF_HOLD_Z2M_TOPICS, [])
+        )
         schema = _forms.Schema(
             {
-                _forms.Optional(CONF_HOLD_MATTER_LIGHTS): selector.EntitySelector(
-                    selector.EntitySelectorConfig(
-                        domain="light", integration="matter", multiple=True
-                    )
-                ),
+                _forms.Optional(CONF_HOLD_MATTER_LIGHTS): _matter_lights,
                 _forms.Optional(CONF_HOLD_Z2M_TOPICS): _topic_picker(
                     choices, multiple=True
                 ),
@@ -507,7 +519,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
         if user_input is not None:
             mode = user_input["mode"]
             if mode == "custom":
-                return await self.async_step_action_sequence()
+                self._draft_actions = list(overrides.get(self._gesture) or [])
+                return await self.async_step_compose_actions()
             if mode == "disabled":
                 return self._save_action(None)
             return self._save_action(None, use_default=True)
@@ -531,20 +544,159 @@ class SuperControllerOptions(OptionsFlowWithReload):
             ),
         )
 
+    async def async_step_compose_actions(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the next action or save the sequence."""
+        options = {"add_zigbee_action": "Add native Zigbee2MQTT action"}
+        if all(
+            self.hass.services.has_service(MATTER_LEVEL, service)
+            for service in ("move", "stop")
+        ):
+            options["add_matter_action"] = "Add native Matter action"
+        options["action_sequence"] = (
+            "Edit all actions" if self._draft_actions else "Add Home Assistant actions"
+        )
+        if self._draft_actions:
+            options["save_action_sequence"] = "Save actions"
+        return self.async_show_menu(
+            step_id="compose_actions",
+            menu_options=options,
+            description_placeholders={
+                "gesture": self._gesture,
+                "count": str(len(self._draft_actions)),
+            },
+        )
+
+    async def _async_target_choices(self, selected: list[str]) -> dict[str, str]:
+        base = self._controller_base_topic()
+        choices = (
+            (await async_discover(self.hass, base, {})).targets
+            if valid_base_topic(base)
+            else {}
+        )
+        for topic in selected:
+            choices.setdefault(topic, topic)
+        return choices
+
+    async def async_step_add_zigbee_action(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a native Zigbee2MQTT action with one or more target topics."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            topics = {}
+            for value in user_input["targets"]:
+                topic = command_topic(value)
+                if topic is None or topic == self.config_entry.data[CONF_TOPIC]:
+                    errors["targets"] = "invalid_target_topic"
+                    break
+                topics[topic] = None
+            if not errors and topics:
+                operation = user_input["operation"]
+                data: dict[str, Any] = {"topics": list(topics)}
+                service = SERVICE_ZIGBEE_STOP
+                if operation != "stop":
+                    service = SERVICE_ZIGBEE_MOVE
+                    data.update(direction=operation, rate=self._move_rate(user_input))
+                self._draft_actions.append(
+                    {"action": f"{DOMAIN}.{service}", "data": data}
+                )
+                return await self.async_step_compose_actions()
+            errors.setdefault("targets", "empty_targets")
+
+        choices = await self._async_target_choices(
+            user_input["targets"] if user_input is not None else []
+        )
+        return await self._async_native_form(
+            "add_zigbee_action",
+            _topic_picker(choices, multiple=True),
+            user_input,
+            errors,
+        )
+
+    async def async_step_add_matter_action(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a native Matter action for one or more light entities."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            operation = user_input["operation"]
+            service = "stop" if operation == "stop" else "move"
+            actions = []
+            for entity_id in dict.fromkeys(user_input["targets"]):
+                data: dict[str, Any] = {"entity_id": entity_id}
+                if operation != "stop":
+                    data.update(direction=operation, rate=self._move_rate(user_input))
+                actions.append({"action": f"{MATTER_LEVEL}.{service}", "data": data})
+            if actions:
+                self._draft_actions.append(
+                    actions[0] if len(actions) == 1 else {"parallel": actions}
+                )
+                return await self.async_step_compose_actions()
+            errors["targets"] = "empty_targets"
+
+        return await self._async_native_form(
+            "add_matter_action", _matter_lights, user_input, errors
+        )
+
+    def _move_rate(self, user_input: dict[str, Any]) -> int:
+        return int(
+            user_input.get(
+                CONF_RATE, self.config_entry.options.get(CONF_RATE, DEFAULT_RATE)
+            )
+        )
+
+    async def _async_native_form(
+        self,
+        step: str,
+        target_picker: selector.Selector,
+        user_input: dict[str, Any] | None,
+        errors: dict[str, str],
+    ) -> ConfigFlowResult:
+        if user_input is None:
+            model = self.config_entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
+            profiles = await self.hass.async_add_executor_job(load_profiles)
+            actions = profiles[model].actions_for(self._gesture)
+            preferred = "Zigbee2MQTT Light" if step == "add_zigbee_action" else "Light"
+            fallback = (
+                "Light" if preferred == "Zigbee2MQTT Light" else "Zigbee2MQTT Light"
+            )
+            operation = _native_defaults.get(
+                actions.get(preferred) or actions.get(fallback)
+            )
+            if operation is not None:
+                user_input = {"operation": operation}
+
+        schema = _forms.Schema(
+            {
+                _forms.Required("operation"): _native_operations,
+                _forms.Required("targets"): target_picker,
+                _forms.Optional(
+                    CONF_RATE, default=self._move_rate({})
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=1, max=254, step=1, mode="box")
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id=step,
+            description_placeholders={"gesture": self._gesture},
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
+        )
+
     async def async_step_action_sequence(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Validate a sequence and store the editor's original configuration."""
+        """Add any Home Assistant actions or revise the complete draft."""
         errors: dict[str, str] = {}
-        existing = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {}).get(
-            self._gesture
-        )
-        sequence = existing
+        sequence = self._draft_actions
         if user_input is not None:
             sequence = user_input["sequence"]
-            if not isinstance(sequence, list) or not sequence:
-                errors["sequence"] = "empty_sequence"
-            elif not all(isinstance(action, dict) for action in sequence):
+            if not isinstance(sequence, list) or not all(
+                isinstance(action, dict) for action in sequence
+            ):
                 errors["sequence"] = "invalid_sequence"
             else:
                 try:
@@ -552,7 +704,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 except (vol.Invalid, _forms.Invalid, HomeAssistantError):
                     errors["sequence"] = "invalid_sequence"
                 else:
-                    return self._save_action(sequence)
+                    self._draft_actions = sequence
+                    return await self.async_step_compose_actions()
 
         schema = _forms.Schema({_forms.Required("sequence"): selector.ActionSelector()})
         return self.async_show_form(
@@ -563,6 +716,21 @@ class SuperControllerOptions(OptionsFlowWithReload):
             ),
             errors=errors,
         )
+
+    async def async_step_save_action_sequence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Validate all draft actions before saving the gesture override."""
+        if not self._draft_actions:
+            return await self.async_step_compose_actions()
+        try:
+            await async_validate_sequence(self.hass, self._draft_actions)
+        except (vol.Invalid, _forms.Invalid, HomeAssistantError):
+            return self.async_show_menu(
+                step_id="invalid_draft",
+                menu_options={"action_sequence": "Edit all actions"},
+            )
+        return self._save_action(self._draft_actions)
 
     def _save_action(
         self, sequence: list[dict[str, Any]] | None, *, use_default: bool = False

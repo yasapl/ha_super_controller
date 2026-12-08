@@ -62,23 +62,29 @@ already uses shared hold targets, choose **Edit a gesture** to open the editor.
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
 | Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
 
-## Assign dimming to a gesture
+## Assign actions to a gesture
 
-Under **Button actions**, choose the gesture and select **Custom actions**.
-Add the Home Assistant action you want that gesture to run. The same action
-can be assigned to any gesture listed for the controller.
+A controller with a default light target uses its profile mappings as soon as
+setup is complete. Use **Button actions** when you want to change a gesture or
+control different targets.
 
-| Gesture | Zigbee2MQTT action | Matter action |
-| --- | --- | --- |
-| Brightness hold up | **Start Zigbee2MQTT brightness move**, direction **Brighten** | `matter_level.move`, direction `up` |
-| Brightness hold down | **Start Zigbee2MQTT brightness move**, direction **Dim** | `matter_level.move`, direction `down` |
-| Release | **Stop Zigbee2MQTT brightness move** | `matter_level.stop` |
+Choose a gesture, select **Custom actions**, then add actions to the sequence.
 
-Enter one or more full Zigbee2MQTT light or group topics in an action, or add
-an action for each light. Use the same targets on release. Zigbee2MQTT
-brightness moves leave lights that are off in the off state. The custom
-sequence uses its explicit Stop action on release. The built-in
-missed-release timeout applies to profile defaults.
+| Editor option | What you can configure |
+| --- | --- |
+| **Add native Zigbee2MQTT action** | Brighten, dim, or stop one or more Zigbee2MQTT lights or groups. Pick the names from discovery or enter topics manually. |
+| **Add native Matter action** | Brighten, dim, or stop one or more Matter lights. Requires Matter Level Control. |
+| **Add Home Assistant actions** or **Edit all actions** | Use the full Home Assistant editor for actions such as scenes, scripts, ZHA lights, and grouped or conditional actions. For actions that support multiple targets, select them in the action's target field. |
+
+Native actions suggest Brighten, Dim, or Stop from the selected gesture when
+the profile has a matching action. You can change that choice to remap the
+button. You can mix native actions and Home Assistant actions in one sequence.
+Select **Save actions** when the sequence is ready.
+
+For native dimming, configure a Stop action with the same targets on the
+release gesture. The built-in missed-release timeout applies to profile
+defaults. Zigbee2MQTT brightness moves leave lights that are off in the off
+state.
 
 To keep tap control in an existing automation, leave the default light
 target empty under **Light settings**. Entries with saved shared hold targets

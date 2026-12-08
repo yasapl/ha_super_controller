@@ -70,6 +70,14 @@ action sequence. Save the original JSON from the action editor. The validation
 helper compiles a copy when the settings are saved and again when the config
 entry is loaded.
 
+The action composer accumulates a draft in the options flow and saves only
+after the user selects **Save actions**. The Zigbee2MQTT and Matter forms
+append ordinary Home Assistant actions to that draft. Zigbee2MQTT supplies
+multiple topics in one call. The Matter form creates a parallel block for
+multiple lights so each receives its own Move or Stop. The Home Assistant
+action editor can edit or reorder the entire sequence. Built-in profile
+defaults still run for gestures without overrides.
+
 Each override runs as its own Home Assistant script in restart mode. Scripts
 receive `controller` (the same fields as the action event), `target_entity_id`
 (the Matter light or `None`), and `target_command_topic` (the Zigbee2MQTT
@@ -152,7 +160,7 @@ The integration registers `super_controller.zigbee_move` and
 These actions publish directly and also work in Home Assistant automations.
 Custom gesture sequences made up of native Move and Stop actions run in order
 with other native-only sequences on the same controller. This covers both the
-Zigbee2MQTT and Matter actions. Assign Stop to the release gesture for explicit
+Zigbee2MQTT and Matter actions, including native-only parallel blocks. Assign Stop to the release gesture for explicit
 Move sequences.
 
 ## Native Zigbee2MQTT output
