@@ -122,8 +122,11 @@ The initial standalone build passed eight local smoke tests on Home Assistant
 Matter calls. These checked setup and options, normal gestures, invalid and
 retained messages, dependency errors, shared lights, unload, and Stop retry.
 The test harness was local scratch work. This repository has no committed
-automated suite or CI, and a real RODRET-to-Matter hardware result has yet to
-be recorded.
+automated suite or CI.
+
+The project owner reported that the RODRET-to-Matter setup worked on their
+Home Assistant instance. The exact device firmware and individual test cases
+were not recorded.
 [Home Assistant MQTT documentation](https://www.home-assistant.io/integrations/mqtt/) · [Zigbee2MQTT IKEA E2201 actions](https://www.zigbee2mqtt.io/devices/E2201.html)
 
 ## Extend and release
