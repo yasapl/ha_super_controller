@@ -88,12 +88,8 @@
           "discover_light": "Find a Zigbee2MQTT light or group"
         }
       },
-      "button_actions": {
-        "title": "Button actions",
-        "menu_options": {
-          "edit_gesture": "Edit a gesture",
-          "hold_targets": "Hold targets"
-        }
+      "button_actions_menu": {
+        "title": "Button actions"
       },
       "action_mode": {
         "title": "Action for {gesture}",

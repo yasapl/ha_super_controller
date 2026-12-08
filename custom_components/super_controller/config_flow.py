@@ -458,7 +458,11 @@ class SuperControllerOptions(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Show the menu for individual gestures and shared hold targets."""
         return self.async_show_menu(
-            step_id="button_actions", menu_options=["edit_gesture", "hold_targets"]
+            step_id="button_actions_menu",
+            menu_options={
+                "edit_gesture": "Edit a gesture",
+                "hold_targets": "Hold targets",
+            },
         )
 
     async def async_step_edit_gesture(
