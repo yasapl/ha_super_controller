@@ -1,0 +1,95 @@
+# Controllers
+
+Super Controller includes 48 Zigbee2MQTT profiles from ControllerX. In
+**Find Zigbee2MQTT devices**, choose your remote by its friendly name. If the
+profile is not recognized automatically, use the model or profile ID below
+to select a compatible configuration.
+
+## Supported profiles
+
+The [bundled catalog](../custom_components/super_controller/controllerx_profiles.json)
+lists the exact Zigbee2MQTT gesture IDs and their ControllerX mappings. The
+mapping applied to a gesture depends on your target and any custom action
+you configure. See [Configure button actions](../README.md#configure-button-actions)
+for general setup.
+
+| Controller | Profile ID |
+| --- | --- |
+| ADEO HRC99CZC045 | `AdeoHRC99CZC045` |
+| Aqara MFKZQ01LM | `MFKZQ01LM` |
+| Aqara WXCJKG11LM | `WXCJKG11LM` |
+| Aqara WXCJKG12LM | `WXCJKG12LM` |
+| Aqara WXCJKG13LM | `WXCJKG13LM` |
+| Aqara WXKG01LM | `WXKG01LM` |
+| Aqara WXKG02LM | `WXKG02LM` |
+| Aqara WXKG06LM | `WXKG06LM` |
+| Aqara WXKG07LM | `WXKG07LM` |
+| Aqara WXKG11LMRemote | `WXKG11LMRemote` |
+| Aqara WXKG12LM | `WXKG12LM` |
+| Aqara WXKG15LM | `WXKG15LM` |
+| Aqara ZNXNKG02LM | `ZNXNKG02LM` |
+| IKEA E1743 | `E1743` |
+| IKEA E1744 | `E1744` |
+| IKEA E1766 | `E1766` |
+| IKEA E1810 | `E1810` |
+| IKEA E1812 | `E1812` |
+| IKEA E2002 | `E2002` |
+| IKEA E2123 | `E2123` |
+| [IKEA E2201 RODRET](#ikea-rodret-e2201) | `E2201` |
+| IKEA E2213 | `E2213` |
+| IKEA ICTCG1 | `ICTCG1` |
+| Legrand 600083 | `Legrand600083` |
+| Legrand 600088 | `Legrand600088` |
+| Linkind ZS23000278 | `ZS23000278` |
+| Livarno HG06323 | `HG06323` |
+| Lutron Z31BRL | `Z31BRL` |
+| Müller Licht MLI404002 | `MLI404002` |
+| Müller Licht MLI404011 | `MLI404011` |
+| Namron 4512773 | `Namron4512773` |
+| Philips 929002398602 | `Philips929002398602` |
+| Philips 929003017102 | `Philips929003017102` |
+| Philips HueDimmer | `HueDimmer` |
+| Philips HueSmartButton | `HueSmartButton` |
+| Philips PTM215X | `PTM215X` |
+| Philips RDM002 | `PhilipsRDM002` |
+| Prolight 5412748727388 | `Prolight5412748727388` |
+| RGB Genie ZB3009 | `ZB3009` |
+| ROBB ROB2000070 | `ROB2000070` |
+| Sengled E1EG7F | `E1EG7F` |
+| SmartThings Button | `SmartThingsButton` |
+| SONOFF SNZB01 | `SNZB01` |
+| Trust ZYCT202 | `ZYCT202` |
+| Tuya ERS10TZBVKAA | `TuYaERS10TZBVKAA` |
+| Tuya TS0043 | `TS0043` |
+| Tuya TS0044 | `TS0044` |
+| Tuya TS0044F | `TS0044F` |
+
+## IKEA RODRET E2201
+
+The default profile has the following behaviour with a compatible light target.
+
+| Gesture | Default action |
+| --- | --- |
+| Tap ON | Turn on the light |
+| Tap OFF | Turn off the light |
+| Hold ON | Start brightening |
+| Hold OFF | Start dimming |
+| Release either hold | Stop dimming |
+| Double tap ON | Emit `double_on` |
+| Double tap OFF | Emit `double_off` |
+
+Under **Configure → Button actions**, choose `double_on` or `double_off` to configure the corresponding
+double press. When a button has a custom double action, a single tap waits up
+to 350 ms. A matching second tap runs the double action once and skips both
+single-tap actions. Other buttons keep their normal latency. Native hold and
+release do not wait for the double-press window.
+
+A RODRET double press is two identical tap messages within 350 ms. The event
+stream still includes both raw taps and the double event even when a custom
+double action consumes the two single-tap actions.
+
+Start with the light on and near the middle of its brightness range
+when testing hold-to-dim. The light should start moving on hold and stop
+when you release the button.
+
+[IKEA E2201 actions in Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E2201.html)

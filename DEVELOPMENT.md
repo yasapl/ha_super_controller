@@ -99,7 +99,8 @@ gestures resolve a pending single without waiting out that window. Existing
 The MQTT client subscribes to the Zigbee2MQTT **device topic**, such as
 `zigbee2mqtt/Kitchen RODRET`. Expect a JSON object with an `action` field.
 Retained messages, malformed JSON, and actions absent from the model's profile
-are ignored. The gesture table below describes the RODRET defaults. Two
+are ignored. The gesture table below describes the RODRET defaults for Matter. See the
+[controller guide](docs/controllers.md#ikea-rodret-e2201) for user-facing details. Two
 matching taps within 350 ms also generate a `double_on` or `double_off` event.
 Tap actions are deferred only for a button with a custom double-press sequence.
 

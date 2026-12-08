@@ -8,7 +8,7 @@ events in automations.
 ## Requirements
 
 - Home Assistant with MQTT connected to the same broker as Zigbee2MQTT.
-- A supported Zigbee2MQTT remote.
+- A [supported Zigbee2MQTT controller](docs/controllers.md).
 - For a Matter light, install and configure
   [Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
   and choose a light that supports Move and Stop. For a native Zigbee2MQTT
@@ -42,28 +42,13 @@ is missing. You can enter a custom Zigbee2MQTT base topic for discovery.
 To change an existing target, open **Configure → Find a Zigbee2MQTT light or
 group** or edit it directly under **Light settings**.
 
-## RODRET controls
+## Native light control
 
-| Gesture | Default action |
-| --- | --- |
-| Tap ON | Turn on the light |
-| Tap OFF | Turn off the light |
-| Hold ON | Start brightening |
-| Hold OFF | Start dimming |
-| Release either hold | Stop dimming |
-| Double tap ON | Emit `double_on` |
-| Double tap OFF | Emit `double_off` |
-
-Start with the light on when testing hold-to-dim. The light performs the
-brightness change after receiving a native Move command. Super Controller
-sends a native Stop on release or after the configured timeout if the release
-is missed. The timeout defaults to 10 seconds. If the timeout Stop fails,
-Super Controller retries it once after one second.
-
-Under **Configure → Light settings**, you can change the target, movement rate,
-or timeout.
-Select a scene or script to run on an OFF tap, or clear that selection to
-restore the light-off action.
+Hold-to-dim uses native Move and Stop commands on compatible targets. Super
+Controller sends Stop on release or after the configured timeout, which
+defaults to 10 seconds. If the timeout Stop call fails, it retries once
+after one second. Adjust the movement rate and timeout under **Configure →
+Light settings**.
 
 ## Configure button actions
 
@@ -76,31 +61,21 @@ actions**. Choose a gesture, then select how it should behave.
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
 | Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
 
-For a RODRET, choose `double_on` or `double_off` to configure the corresponding
-double press. When a button has a custom double action, a single tap waits up
-to 350 ms. A matching second tap runs the double action once and skips both
-single-tap actions. Other buttons keep their normal latency. Native hold and
-release do not wait for the double-press window.
-
 ## Controller events
 
 Supported gestures emit `super_controller_action`. Event data includes the
 controller's `model`, MQTT `topic`, config `entry_id`, raw `action`,
 ControllerX `mappings` by target type, and original MQTT `payload`. For example,
-use this Home Assistant automation trigger for a RODRET double press:
+this Home Assistant automation triggers on the `toggle` gesture from a remote.
 
 ```yaml
 triggers:
   - trigger: event
     event_type: super_controller_action
     event_data:
-      topic: zigbee2mqtt/Kitchen RODRET
-      action: double_on
+      topic: zigbee2mqtt/Kitchen remote
+      action: toggle
 ```
-
-A RODRET double press is two identical tap messages within 350 ms. The event
-stream still includes both raw taps and the double event even when a custom
-double action consumes the two single-tap actions.
 
 With a Matter light selected, supported profile defaults run on/off, toggle,
 brightness steps and presets, or native Move/Stop. Zigbee2MQTT targets use the
@@ -108,8 +83,7 @@ profile's Zigbee2MQTT Light mapping when available. They also support
 colour-temperature movement and steps where the remote maps those gestures and
 the light supports the commands. Other mappings, including colour, covers and
 media, are available through events for automations.
-See the [bundled profiles](custom_components/super_controller/controllerx_profiles.json)
-for the exact models and actions available over Zigbee2MQTT.
+See the [controller guide](docs/controllers.md) for supported models, gesture mappings, and device-specific behaviour.
 
 ## Development
 
