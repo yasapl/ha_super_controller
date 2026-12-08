@@ -48,6 +48,23 @@ In **Configure**, you can change the target light, movement rate, or timeout.
 Select a scene or script to run on an OFF tap, or clear that selection to
 restore the light-off action.
 
+## Configure button actions
+
+Open **Settings → Devices & services → Super Controller → Configure → Button
+actions**. Choose a gesture, then select how it should behave.
+
+| Option | Behaviour |
+| --- | --- |
+| Use profile default | Restore the built-in mapping and any existing OFF tap setting. |
+| Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
+| Disabled | Skip the gesture's built-in action. Controller events are still emitted. |
+
+For a RODRET, choose `double_on` or `double_off` to configure the corresponding
+double press. When a button has a custom double action, a single tap waits up
+to 350 ms. A matching second tap runs the double action once and skips both
+single-tap actions. Other buttons keep their normal latency. Native hold and
+release do not wait for the double-press window.
+
 ## Controller events
 
 Supported gestures emit `super_controller_action`. Event data includes the
@@ -64,9 +81,9 @@ triggers:
       action: double_on
 ```
 
-A RODRET double press is two identical tap messages within 350 ms. The double
-event is additional, and each tap still runs its normal action. Use an
-event-only controller entry if an automation should own all tap behaviour.
+A RODRET double press is two identical tap messages within 350 ms. The event
+stream still includes both raw taps and the double event even when a custom
+double action consumes the two single-tap actions.
 
 With a Matter light selected, supported profile defaults run on/off, toggle,
 brightness steps and presets, or native Move/Stop. Other mappings, including

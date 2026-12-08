@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components import mqtt
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.script import SCRIPT_MODE_RESTART, Script
 
-from .const import EVENT_ACTION, MATTER_LEVEL
+from .const import DOMAIN, EVENT_ACTION, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
 from .profiles import DEFAULT_PROFILE, ControllerProfile
 
 _LOGGER = logging.getLogger(__name__)
@@ -208,6 +209,7 @@ class ZigbeeController:
         rate: int,
         max_hold: int,
         off_override: str | None,
+        gesture_actions: dict[str, list[dict[str, Any]] | None],
     ) -> None:
         self.hass = hass
         self.entry_id = entry_id
@@ -221,6 +223,21 @@ class ZigbeeController:
         self.closed = False
         self.next_direction = "up"
         self._last_tap: tuple[str, float] | None = None
+        self._pending_tap: tuple[str, dict[str, Any], asyncio.TimerHandle] | None = None
+        self._gesture_scripts = {
+            gesture: (
+                Script(
+                    hass,
+                    sequence,
+                    f"Super Controller {topic}: {gesture}",
+                    DOMAIN,
+                    script_mode=SCRIPT_MODE_RESTART,
+                )
+                if sequence is not None
+                else None
+            )
+            for gesture, sequence in gesture_actions.items()
+        }
         self._unsubscribe: Callable[[], None] | None = None
 
     async def async_subscribe(self) -> None:
@@ -241,19 +258,39 @@ class ZigbeeController:
             return
 
         gesture = payload.get("action")
-        if not isinstance(gesture, str) or not any(
-            gesture in actions for actions in self.profile.mappings.values()
-        ):
+        if not isinstance(gesture, str) or gesture not in self.profile.gestures:
+            return
+
+        self._fire_action(gesture, self.profile.actions_for(gesture), payload)
+        dispatch = (
+            self._rodret_gestures(gesture, payload)
+            if self.model == DEFAULT_PROFILE
+            else [(gesture, payload)]
+        )
+        for action, action_payload in dispatch:
+            await self._async_execute(action, action_payload)
+
+    async def _async_execute(self, gesture: str, payload: dict[str, Any]) -> None:
+        if self.closed:
             return
 
         actions = self.profile.actions_for(gesture)
-        self._fire_action(gesture, actions, payload)
-        if self.model == DEFAULT_PROFILE:
-            self._detect_rodret_double_press(gesture, payload)
-        if self.target is None:
+        action = actions.get("Light") or actions.get("Zigbee2MQTT Light")
+        if gesture in self._gesture_scripts:
+            # Engage the native stop even if release has an override or is disabled.
+            if action == "release" and self.target is not None:
+                await self.target.async_disconnect(self.entry_id)
+            if (
+                script := self._gesture_scripts[gesture]
+            ) is not None and not self.closed:
+                self.hass.async_create_background_task(
+                    self._async_run_script(script, gesture, actions, payload),
+                    script.name,
+                )
             return
 
-        action = actions.get("Light") or actions.get("Zigbee2MQTT Light")
+        if self.target is None:
+            return
         # This remote publishes discrete step events on short presses.
         if self.model == "AdeoHRC99CZC045" and gesture in (
             "brightness_step_up",
@@ -263,41 +300,100 @@ class ZigbeeController:
         if action is not None:
             await self.target.async_handle(self, action, payload)
 
+    async def _async_run_script(
+        self,
+        script: Script,
+        gesture: str,
+        actions: dict[str, str],
+        payload: dict[str, Any],
+    ) -> None:
+        if self.closed:
+            return
+        try:
+            await script.async_run(
+                {
+                    "controller": self._action_data(gesture, actions, payload),
+                    "target_entity_id": self.target.entity_id if self.target else None,
+                },
+                context=Context(),
+            )
+        except (HomeAssistantError, TimeoutError) as err:
+            _LOGGER.warning(
+                "Custom action %s failed for %s: %s", gesture, self.topic, err
+            )
+
+    def _action_data(
+        self, gesture: str, actions: dict[str, str], payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return {
+            "entry_id": self.entry_id,
+            "topic": self.topic,
+            "model": self.model,
+            "action": gesture,
+            "mappings": actions,
+            "payload": payload,
+        }
+
     @callback
     def _fire_action(
         self, gesture: str, actions: dict[str, str], payload: dict[str, Any]
     ) -> None:
         self.hass.bus.async_fire(
-            EVENT_ACTION,
-            {
-                "entry_id": self.entry_id,
-                "topic": self.topic,
-                "model": self.model,
-                "action": gesture,
-                "mappings": actions,
-                "payload": payload,
-            },
+            EVENT_ACTION, self._action_data(gesture, actions, payload)
         )
 
     @callback
-    def _detect_rodret_double_press(
+    def _rodret_gestures(
         self, gesture: str, payload: dict[str, Any]
-    ) -> None:
-        if gesture not in ("on", "off"):
-            self._last_tap = None
-            return
-
+    ) -> list[tuple[str, dict[str, Any]]]:
+        """Resolve double presses, delaying singles only for a custom double action."""
         now = self.hass.loop.time()
         previous = self._last_tap
-        if (
-            previous is not None
+        double_gesture = RODRET_DOUBLE_ACTIONS.get(gesture)
+        is_double = (
+            double_gesture is not None
+            and previous is not None
             and previous[0] == gesture
             and now - previous[1] <= _DOUBLE_PRESS_SECONDS
+        )
+        self._last_tap = (
+            (gesture, now) if double_gesture is not None and not is_double else None
+        )
+        dispatch: list[tuple[str, dict[str, Any]]] = []
+        if self._pending_tap is not None:
+            pending_gesture, pending_payload, timer = self._pending_tap
+            timer.cancel()
+            self._pending_tap = None
+            if not (is_double and pending_gesture == gesture):
+                dispatch.append((pending_gesture, pending_payload))
+
+        if is_double and double_gesture is not None:
+            self._fire_action(double_gesture, {}, payload)
+            dispatch.append((double_gesture, payload))
+            if self._gesture_scripts.get(double_gesture) is not None:
+                return dispatch
+
+        if (
+            double_gesture is not None
+            and self._gesture_scripts.get(double_gesture) is not None
         ):
-            self._last_tap = None
-            self._fire_action(f"double_{gesture}", {}, payload)
+            timer = self.hass.loop.call_later(_DOUBLE_PRESS_SECONDS, self._tap_elapsed)
+            self._pending_tap = (gesture, payload, timer)
         else:
-            self._last_tap = (gesture, now)
+            dispatch.append((gesture, payload))
+        return dispatch
+
+    @callback
+    def _tap_elapsed(self) -> None:
+        if self._pending_tap is None:
+            return
+        gesture, payload, _ = self._pending_tap
+        self._pending_tap = None
+        self._last_tap = None
+        self.hass.async_create_task(
+            self._async_execute(gesture, payload),
+            f"Resolve single tap for {self.topic}",
+        )
 
     async def async_close(self, _event: Event | None = None) -> None:
         """Remove the subscription and stop movement started by this remote."""
@@ -307,5 +403,17 @@ class ZigbeeController:
         if self._unsubscribe is not None:
             self._unsubscribe()
             self._unsubscribe = None
-        if self.target is not None:
-            await self.target.async_disconnect(self.entry_id)
+        if self._pending_tap is not None:
+            self._pending_tap[2].cancel()
+            self._pending_tap = None
+        try:
+            if self.target is not None:
+                await self.target.async_disconnect(self.entry_id)
+        finally:
+            await asyncio.gather(
+                *(
+                    script.async_unload()
+                    for script in self._gesture_scripts.values()
+                    if script is not None
+                )
+            )

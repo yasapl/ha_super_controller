@@ -13,9 +13,12 @@ from homeassistant.config_entries import (
     OptionsFlowWithReload,
 )
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
+from .action_sequence import async_validate_sequence
 from .const import (
+    CONF_GESTURE_ACTIONS,
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
@@ -25,6 +28,7 @@ from .const import (
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
+    RODRET_DOUBLE_ACTIONS,
 )
 from .profiles import DEFAULT_PROFILE, load_profiles
 
@@ -100,16 +104,27 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SuperControllerOptions(OptionsFlowWithReload):
-    """Configure the light, optional OFF action, and native hold behaviour."""
+    """Edit the target settings or one gesture override."""
+
+    _gesture: str
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Save the complete options so an omitted override clears it."""
+        """Show the options menu."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["light_settings", "button_actions"]
+        )
+
+    async def async_step_light_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Update light settings while preserving gesture mappings."""
         if user_input is not None:
-            return self.async_create_entry(
-                title="", data={CONF_LIGHT: None, **user_input}
-            )
+            options = {**self.config_entry.options, CONF_LIGHT: None, **user_input}
+            if CONF_OFF_OVERRIDE not in user_input:
+                options.pop(CONF_OFF_OVERRIDE, None)
+            return self.async_create_entry(title="", data=options)
 
         schema = _forms.Schema(
             {
@@ -130,8 +145,133 @@ class SuperControllerOptions(OptionsFlowWithReload):
             }
         )
         return self.async_show_form(
-            step_id="init",
+            step_id="light_settings",
             data_schema=self.add_suggested_values_to_schema(
-                schema, self.config_entry.data | self.config_entry.options
+                schema,
+                {
+                    key: value
+                    for key, value in (
+                        self.config_entry.data | self.config_entry.options
+                    ).items()
+                    if value is not None
+                },
             ),
         )
+
+    async def async_step_button_actions(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the gesture to customize."""
+        model = self.config_entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
+        profiles = await self.hass.async_add_executor_job(load_profiles)
+        gestures = set(profiles[model].gestures)
+        if model == DEFAULT_PROFILE:
+            gestures.update(RODRET_DOUBLE_ACTIONS.values())
+        if user_input is not None:
+            self._gesture = user_input["gesture"]
+            return await self.async_step_action_mode()
+
+        overrides = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {})
+        return self.async_show_form(
+            step_id="button_actions",
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required("gesture"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[
+                                selector.SelectOptionDict(
+                                    value=gesture,
+                                    label=(
+                                        f"{gesture} *"
+                                        if gesture in overrides
+                                        else gesture
+                                    ),
+                                )
+                                for gesture in sorted(gestures)
+                            ],
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_action_mode(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the profile default, a custom sequence, or disabled."""
+        overrides = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {})
+        if user_input is not None:
+            mode = user_input["mode"]
+            if mode == "custom":
+                return await self.async_step_action_sequence()
+            if mode == "disabled":
+                return self._save_action(None)
+            return self._save_action(None, use_default=True)
+
+        current = "default"
+        if self._gesture in overrides:
+            current = "disabled" if overrides[self._gesture] is None else "custom"
+        return self.async_show_form(
+            step_id="action_mode",
+            description_placeholders={"gesture": self._gesture},
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required("mode", default=current): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=["default", "custom", "disabled"],
+                            translation_key="gesture_mode",
+                            mode=selector.SelectSelectorMode.LIST,
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_action_sequence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Validate a sequence and store the editor's original configuration."""
+        errors: dict[str, str] = {}
+        existing = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {}).get(
+            self._gesture
+        )
+        sequence = existing
+        if user_input is not None:
+            sequence = user_input["sequence"]
+            if not isinstance(sequence, list) or not sequence:
+                errors["sequence"] = "empty_sequence"
+            elif not all(isinstance(action, dict) for action in sequence):
+                errors["sequence"] = "invalid_sequence"
+            else:
+                try:
+                    await async_validate_sequence(self.hass, sequence)
+                except (vol.Invalid, _forms.Invalid, HomeAssistantError):
+                    errors["sequence"] = "invalid_sequence"
+                else:
+                    return self._save_action(sequence)
+
+        schema = _forms.Schema({_forms.Required("sequence"): selector.ActionSelector()})
+        return self.async_show_form(
+            step_id="action_sequence",
+            description_placeholders={"gesture": self._gesture},
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {"sequence": sequence} if isinstance(sequence, list) else None
+            ),
+            errors=errors,
+        )
+
+    def _save_action(
+        self, sequence: list[dict[str, Any]] | None, *, use_default: bool = False
+    ) -> ConfigFlowResult:
+        options = dict(self.config_entry.options)
+        overrides = dict(options.get(CONF_GESTURE_ACTIONS, {}))
+        if use_default:
+            overrides.pop(self._gesture, None)
+        else:
+            overrides[self._gesture] = sequence
+        if overrides:
+            options[CONF_GESTURE_ACTIONS] = overrides
+        else:
+            options.pop(CONF_GESTURE_ACTIONS, None)
+        return self.async_create_entry(title="", data=options)

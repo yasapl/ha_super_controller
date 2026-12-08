@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import CancelledError
 from weakref import WeakValueDictionary
 
 from homeassistant.components import mqtt
@@ -10,7 +11,9 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 
+from .action_sequence import async_validate_sequence
 from .const import (
+    CONF_GESTURE_ACTIONS,
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
@@ -49,6 +52,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         if target is None:
             target = lights[light] = MatterLight(hass, light)
 
+    gesture_actions = {
+        gesture: await async_validate_sequence(hass, sequence)
+        if sequence is not None
+        else None
+        for gesture, sequence in entry.options.get(CONF_GESTURE_ACTIONS, {}).items()
+    }
+
     remote = ZigbeeController(
         hass=hass,
         entry_id=entry.entry_id,
@@ -59,8 +69,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         rate=int(settings.get(CONF_RATE, DEFAULT_RATE)),
         max_hold=int(settings.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)),
         off_override=settings.get(CONF_OFF_OVERRIDE),
+        gesture_actions=gesture_actions,
     )
-    await remote.async_subscribe()
+    try:
+        await remote.async_subscribe()
+    except (Exception, CancelledError):
+        await remote.async_close()
+        raise
     entry.runtime_data = remote
     entry.async_on_unload(
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, remote.async_close)

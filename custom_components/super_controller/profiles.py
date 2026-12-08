@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, cached_property
 from pathlib import Path
 
 DEFAULT_PROFILE = "E2201"
@@ -16,6 +16,13 @@ class ControllerProfile:
 
     name: str
     mappings: dict[str, dict[str, str | None]]
+
+    @cached_property
+    def gestures(self) -> frozenset[str]:
+        """Get the union of recognized gestures across target types."""
+        return frozenset(
+            gesture for actions in self.mappings.values() for gesture in actions
+        )
 
     def actions_for(self, gesture: str) -> dict[str, str]:
         """Get the upstream actions for each target type."""

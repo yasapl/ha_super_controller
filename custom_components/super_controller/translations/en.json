@@ -25,7 +25,7 @@
   },
   "options": {
     "step": {
-      "init": {
+      "light_settings": {
         "title": "Controller options",
         "data": {
           "light": "Matter light",
@@ -39,6 +39,45 @@
           "max_hold": "Sends Stop if the release event is missed.",
           "light": "Clear this field to use automation events without built-in light control."
         }
+      },
+      "init": {
+        "title": "Super Controller",
+        "menu_options": {
+          "light_settings": "Light settings",
+          "button_actions": "Button actions"
+        }
+      },
+      "button_actions": {
+        "title": "Button actions",
+        "description": "Choose a gesture. An asterisk marks a saved override.",
+        "data": {
+          "gesture": "Gesture"
+        }
+      },
+      "action_mode": {
+        "title": "Action for {gesture}",
+        "data": {
+          "mode": "Behaviour"
+        }
+      },
+      "action_sequence": {
+        "title": "Custom actions for {gesture}",
+        "data": {
+          "sequence": "Actions"
+        }
+      }
+    },
+    "error": {
+      "empty_sequence": "Add at least one action.",
+      "invalid_sequence": "The action sequence is invalid."
+    }
+  },
+  "selector": {
+    "gesture_mode": {
+      "options": {
+        "default": "Use profile default",
+        "custom": "Custom actions",
+        "disabled": "Disabled"
       }
     }
   }

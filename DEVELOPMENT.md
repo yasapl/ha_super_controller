@@ -39,6 +39,27 @@ python scripts/import_controllerx_profiles.py \
   <controllerx-commit>
 ```
 
+## Gesture overrides
+
+The options flow separates **Light settings** from **Button actions**. The
+`gesture_actions` options object is keyed by raw gesture ID (or the derived
+RODRET `double_on` and `double_off`). An absent key uses the profile default,
+`null` disables the built-in action, and a non-empty list holds a Home Assistant
+action sequence. Save the original JSON from the action editor. The validation
+helper compiles a copy when the settings are saved and again when the config
+entry is loaded.
+
+Each override runs as its own Home Assistant script in restart mode. Scripts
+receive `controller` (the same fields as the action event) and `target_entity_id`
+(the selected light or `None`) as template variables. The runner operates
+outside the per-light lock. An overridden release still stops native movement
+owned by the remote. Unload cancels deferred taps and unloads custom scripts.
+
+The RODRET emits raw taps immediately. Only a button with a custom double
+sequence holds its single-tap action for up to 350 ms. Other recognized
+gestures resolve a pending single without waiting out that window. Existing
+`off_override` settings still apply when the gesture uses the profile default.
+
 ## Code map
 
 | Path | Responsibility |
@@ -55,8 +76,8 @@ The MQTT client subscribes to the Zigbee2MQTT **device topic**, such as
 `zigbee2mqtt/Kitchen RODRET`. Expect a JSON object with an `action` field.
 Retained messages, malformed JSON, and actions absent from the model's profile
 are ignored. The gesture table below describes the RODRET defaults. Two
-matching taps within 350 ms also generate a `double_on` or `double_off` event
-without delaying individual tap actions.
+matching taps within 350 ms also generate a `double_on` or `double_off` event.
+Tap actions are deferred only for a button with a custom double-press sequence.
 
 | Incoming action | Outgoing action |
 | --- | --- |

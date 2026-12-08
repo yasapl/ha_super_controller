@@ -13,3 +13,6 @@ MATTER_LEVEL = "matter_level"
 
 CONF_PROFILE = "profile"
 EVENT_ACTION = "super_controller_action"
+
+CONF_GESTURE_ACTIONS = "gesture_actions"
+RODRET_DOUBLE_ACTIONS = {"on": "double_on", "off": "double_off"}
