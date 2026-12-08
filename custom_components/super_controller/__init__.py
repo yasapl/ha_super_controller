@@ -14,6 +14,8 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .action_sequence import async_validate_sequence
 from .const import (
     CONF_GESTURE_ACTIONS,
+    CONF_HOLD_MATTER_LIGHTS,
+    CONF_HOLD_Z2M_TOPICS,
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
@@ -39,32 +41,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
     settings = entry.data | entry.options
     light = settings.get(CONF_LIGHT)
     command_topic = settings.get(CONF_Z2M_LIGHT_TOPIC)
-    if (
-        light
-        and not command_topic
-        and not (
-            hass.services.has_service(MATTER_LEVEL, "move")
-            and hass.services.has_service(MATTER_LEVEL, "stop")
-        )
+    hold_matter = settings.get(CONF_HOLD_MATTER_LIGHTS, [])
+    hold_z2m = settings.get(CONF_HOLD_Z2M_TOPICS, [])
+    if (hold_matter or (light and not command_topic)) and not (
+        hass.services.has_service(MATTER_LEVEL, "move")
+        and hass.services.has_service(MATTER_LEVEL, "stop")
     ):
         raise ConfigEntryNotReady("Waiting for Matter Level Control actions")
 
     profiles = await hass.async_add_executor_job(load_profiles)
     model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
-    target = None
-    if address := command_topic or light:
-        transport = "z2m" if command_topic else "matter"
-        lights = hass.data.setdefault(
-            DOMAIN, WeakValueDictionary[tuple[str, str], LightTarget]()
-        )
+    lights = hass.data.setdefault(
+        DOMAIN, WeakValueDictionary[tuple[str, str], LightTarget]()
+    )
+
+    def get_target(transport: str, address: str) -> LightTarget:
         key = (transport, address)
-        target = lights.get(key)
-        if target is None:
+        if (target := lights.get(key)) is None:
             target = lights[key] = LightTarget(
                 hass,
-                entity_id=None if command_topic else light,
-                command_topic=command_topic,
+                entity_id=address if transport == "matter" else None,
+                command_topic=address if transport == "z2m" else None,
             )
+        return target
+
+    target = None
+    if command_topic:
+        target = get_target("z2m", command_topic)
+    elif light:
+        target = get_target("matter", light)
+    hold_targets = tuple(
+        dict.fromkeys(
+            [
+                *(get_target("matter", entity_id) for entity_id in hold_matter),
+                *(get_target("z2m", topic) for topic in hold_z2m),
+            ]
+        )
+    )
 
     gesture_actions = {
         gesture: await async_validate_sequence(hass, sequence)
@@ -80,6 +93,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         model=model,
         profile=profiles[model],
         target=target,
+        hold_targets=hold_targets,
         rate=int(settings.get(CONF_RATE, DEFAULT_RATE)),
         max_hold=int(settings.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)),
         off_override=settings.get(CONF_OFF_OVERRIDE),

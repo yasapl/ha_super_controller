@@ -19,3 +19,6 @@ CONF_GESTURE_ACTIONS = "gesture_actions"
 RODRET_DOUBLE_ACTIONS = {"on": "double_on", "off": "double_off"}
 
 CONF_Z2M_BASE_TOPIC = "z2m_base_topic"
+
+CONF_HOLD_MATTER_LIGHTS = "hold_matter_lights"
+CONF_HOLD_Z2M_TOPICS = "hold_z2m_topics"

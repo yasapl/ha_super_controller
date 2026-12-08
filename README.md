@@ -50,6 +50,19 @@ defaults to 10 seconds. If the timeout Stop call fails, it retries once
 after one second. Adjust the movement rate and timeout under **Configure →
 Light settings**.
 
+## Dim several lights with one remote
+
+Open **Configure → Hold targets** to select several Matter lights,
+Zigbee2MQTT lights or groups, or a mix of both. Brightness holds go to the
+selected targets and release stops the holds this remote started. The target
+list applies to brightness holds only.
+
+For a tap automation, clear the light target under **Light settings** and
+select the dimming targets under **Hold targets**. Keep the existing automation
+for power control. Zigbee2MQTT uses the native `brightness_move` command, so
+lights that are off stay off. Configure the movement rate and missed-release
+timeout under **Light settings**.
+
 ## Configure button actions
 
 Open **Settings → Devices & services → Super Controller → Configure → Button

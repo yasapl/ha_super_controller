@@ -127,6 +127,21 @@ hold timeout also attempts Stop, with one retry a second later if that call
 fails. If both timeout attempts fail, the next applicable gesture can retry
 Stop. A tap or new hold waits for Stop to succeed before issuing its command.
 
+## Hold-only targets
+
+The options flow stores `hold_matter_lights` and `hold_z2m_topics` as
+lists of Matter entity IDs and normalized Zigbee2MQTT command topics. When
+these lists contain targets, brightness holds use them in place of the default
+light. Taps still use the existing action override or default light. Custom
+gesture overrides take precedence. Existing entries fall back to their
+default light for brightness holds.
+
+The remote keeps one MQTT subscription and emits one controller event per
+gesture. It dispatches moves in parallel through the existing per-target
+coordinators. Matching target addresses share a coordinator, and repeated
+selections use it once per gesture. Releases and unload stop only movement
+owned by the remote. No Home Assistant light state is consulted for a hold.
+
 ## Native Zigbee2MQTT output
 
 The `z2m_light_topic` field stores the complete MQTT command topic with the

@@ -19,6 +19,8 @@ from homeassistant.helpers import selector
 from .action_sequence import async_validate_sequence
 from .const import (
     CONF_GESTURE_ACTIONS,
+    CONF_HOLD_MATTER_LIGHTS,
+    CONF_HOLD_Z2M_TOPICS,
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
@@ -70,7 +72,9 @@ def _z2m_command_topic(user_input: dict[str, Any]) -> str | None:
     return f"{base}/set" if base else None
 
 
-def _topic_picker(choices: dict[str, str]) -> selector.SelectSelector:
+def _topic_picker(
+    choices: dict[str, str], *, multiple: bool = False
+) -> selector.SelectSelector:
     return selector.SelectSelector(
         selector.SelectSelectorConfig(
             options=[
@@ -79,6 +83,8 @@ def _topic_picker(choices: dict[str, str]) -> selector.SelectSelector:
                     choices.items(), key=lambda item: item[1].casefold()
                 )
             ],
+            multiple=multiple,
+            custom_value=multiple,
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )
@@ -260,16 +266,82 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Show the options menu."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["light_settings", "discover_light", "button_actions"],
+            menu_options=[
+                "light_settings",
+                "discover_light",
+                "hold_targets",
+                "button_actions",
+            ],
+        )
+
+    def _controller_base_topic(self) -> str:
+        data = self.config_entry.data
+        return (
+            data.get(CONF_Z2M_BASE_TOPIC)
+            or data[CONF_TOPIC].rpartition("/")[0]
+            or DEFAULT_BASE_TOPIC
+        )
+
+    async def async_step_hold_targets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the lights that respond to brightness holds."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            topics = user_input.get(CONF_HOLD_Z2M_TOPICS, [])
+            command_topics = []
+            for topic in topics:
+                settings = {CONF_Z2M_LIGHT_TOPIC: topic}
+                if _target_errors(settings, entry.data[CONF_TOPIC]):
+                    errors[CONF_HOLD_Z2M_TOPICS] = "invalid_target_topic"
+                    break
+                if command_topic := _z2m_command_topic(settings):
+                    command_topics.append(command_topic)
+
+            if not errors:
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        **entry.options,
+                        CONF_HOLD_MATTER_LIGHTS: list(
+                            dict.fromkeys(user_input.get(CONF_HOLD_MATTER_LIGHTS, []))
+                        ),
+                        CONF_HOLD_Z2M_TOPICS: list(dict.fromkeys(command_topics)),
+                    },
+                )
+
+        base = self._controller_base_topic()
+        choices: dict[str, str] = {}
+        if valid_base_topic(base):
+            choices = (await async_discover(self.hass, base, {})).targets
+
+        selected = entry.options if user_input is None else user_input
+        for topic in selected.get(CONF_HOLD_Z2M_TOPICS, []):
+            choices.setdefault(topic, topic)
+        schema = _forms.Schema(
+            {
+                _forms.Optional(CONF_HOLD_MATTER_LIGHTS): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain="light", integration="matter", multiple=True
+                    )
+                ),
+                _forms.Optional(CONF_HOLD_Z2M_TOPICS): _topic_picker(
+                    choices, multiple=True
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="hold_targets",
+            data_schema=self.add_suggested_values_to_schema(schema, selected),
+            errors=errors,
         )
 
     async def async_step_discover_light(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Read a bridge catalog for a new native light target."""
-        data = self.config_entry.data
-        base = data.get(CONF_Z2M_BASE_TOPIC) or data[CONF_TOPIC].rpartition("/")[0]
-        base = base or DEFAULT_BASE_TOPIC
+        base = self._controller_base_topic()
         errors: dict[str, str] = {}
         if user_input is not None:
             base = user_input[CONF_Z2M_BASE_TOPIC].strip().rstrip("/")

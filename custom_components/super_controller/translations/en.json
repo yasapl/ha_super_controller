@@ -85,7 +85,8 @@
         "menu_options": {
           "light_settings": "Light settings",
           "button_actions": "Button actions",
-          "discover_light": "Find a Zigbee2MQTT light or group"
+          "discover_light": "Find a Zigbee2MQTT light or group",
+          "hold_targets": "Hold targets"
         }
       },
       "button_actions": {
@@ -126,6 +127,17 @@
         "menu_options": {
           "discover_light": "Try another base topic",
           "light_settings": "Enter a target manually"
+        }
+      },
+      "hold_targets": {
+        "title": "Hold targets",
+        "description": "These targets respond to brightness holds. For an external tap automation, leave the default light target empty under Light settings.",
+        "data": {
+          "hold_matter_lights": "Matter lights",
+          "hold_z2m_topics": "Zigbee2MQTT lights and groups"
+        },
+        "data_description": {
+          "hold_z2m_topics": "Choose a discovered light or group, or enter its full MQTT topic."
         }
       }
     },

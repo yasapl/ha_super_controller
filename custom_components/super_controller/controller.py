@@ -30,6 +30,7 @@ _LIGHT_COMMANDS = {
     "set_half_brightness": ("turn_on", {"brightness_pct": 50}),
 }
 _HOLDS = {"hold_brightness_up": "up", "hold_brightness_down": "down"}
+_BRIGHTNESS_HOLD_ACTIONS = {*_HOLDS, "hold_brightness_toggle"}
 _COLOR_HOLDS = {"hold_colortemp_up": "up", "hold_colortemp_down": "down"}
 _COLOR_STEPS = {"click_colortemp_up": 25, "click_colortemp_down": -25}
 _MQTT_POWER = {"turn_on": "ON", "turn_off": "OFF", "toggle": "TOGGLE"}
@@ -130,9 +131,10 @@ class LightTarget:
         ):
             return
 
-        direction = remote.next_direction.get(attribute, "up")
+        key = (self, attribute)
+        direction = remote.next_direction.get(key, "up")
         if await self._async_move(remote, direction, attribute):
-            remote.next_direction[attribute] = "down" if direction == "up" else "up"
+            remote.next_direction[key] = "down" if direction == "up" else "up"
 
     async def _async_move(
         self, remote: ZigbeeController, direction: str, attribute: str = "brightness"
@@ -279,6 +281,7 @@ class ZigbeeController:
         model: str,
         profile: ControllerProfile,
         target: LightTarget | None,
+        hold_targets: tuple[LightTarget, ...],
         rate: int,
         max_hold: int,
         off_override: str | None,
@@ -290,11 +293,17 @@ class ZigbeeController:
         self.model = model
         self.profile = profile
         self.target = target
+        self.hold_targets = hold_targets
+        self._stop_targets = tuple(
+            dict.fromkeys(
+                (target, *hold_targets) if target is not None else hold_targets
+            )
+        )
         self.rate = rate
         self.max_hold = max_hold
         self.off_override = off_override
         self.closed = False
-        self.next_direction: dict[str, str] = {}
+        self.next_direction: dict[tuple[LightTarget, str], str] = {}
         self._last_tap: tuple[str, float] | None = None
         self._pending_tap: tuple[str, dict[str, Any], asyncio.TimerHandle] | None = None
         self._gesture_scripts = {
@@ -348,14 +357,16 @@ class ZigbeeController:
             return
 
         actions = self.profile.actions_for(gesture)
-        if self.target and self.target.command_topic:
-            action = actions.get("Zigbee2MQTT Light") or actions.get("Light")
-        else:
-            action = actions.get("Light") or actions.get("Zigbee2MQTT Light")
+        action = self._light_action(gesture, actions, self.target)
+        is_release = action == "release" or (
+            bool(self.hold_targets)
+            and "release" in (actions.get("Light"), actions.get("Zigbee2MQTT Light"))
+        )
+        if is_release:
+            # Release must stop movement even if the gesture is overridden.
+            await self._async_stop_owned_holds()
+
         if gesture in self._gesture_scripts:
-            # Engage the native stop even if release has an override or is disabled.
-            if action == "release" and self.target is not None:
-                await self.target.async_disconnect(self.entry_id)
             if (
                 script := self._gesture_scripts[gesture]
             ) is not None and not self.closed:
@@ -365,16 +376,37 @@ class ZigbeeController:
                 )
             return
 
-        if self.target is None:
+        if is_release:
             return
+
+        holds = [
+            target.async_handle(self, hold, payload)
+            for target in self.hold_targets
+            if (hold := self._light_action(gesture, actions, target)) is not None
+            and hold in _BRIGHTNESS_HOLD_ACTIONS
+        ]
+        if holds:
+            await asyncio.gather(*holds)
+        elif self.target is not None and action is not None:
+            await self.target.async_handle(self, action, payload)
+
+    def _light_action(
+        self, gesture: str, actions: dict[str, str], target: LightTarget | None
+    ) -> str | None:
         # This remote publishes discrete step events on short presses.
         if self.model == "AdeoHRC99CZC045" and gesture in (
             "brightness_step_up",
             "brightness_step_down",
         ):
-            action = f"click_brightness_{gesture.rsplit('_', 1)[1]}"
-        if action is not None:
-            await self.target.async_handle(self, action, payload)
+            return f"click_brightness_{gesture.rsplit('_', 1)[1]}"
+        if target is not None and target.command_topic:
+            return actions.get("Zigbee2MQTT Light") or actions.get("Light")
+        return actions.get("Light") or actions.get("Zigbee2MQTT Light")
+
+    async def _async_stop_owned_holds(self) -> None:
+        await asyncio.gather(
+            *(target.async_disconnect(self.entry_id) for target in self._stop_targets)
+        )
 
     async def _async_run_script(
         self,
@@ -486,8 +518,7 @@ class ZigbeeController:
             self._pending_tap[2].cancel()
             self._pending_tap = None
         try:
-            if self.target is not None:
-                await self.target.async_disconnect(self.entry_id)
+            await self._async_stop_owned_holds()
         finally:
             await asyncio.gather(
                 *(
