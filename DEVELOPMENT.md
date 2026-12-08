@@ -40,6 +40,24 @@ python scripts/import_controllerx_profiles.py \
   <controllerx-commit>
 ```
 
+## Zigbee2MQTT discovery
+
+The setup flow and target picker temporarily subscribe to
+`<base>/bridge/devices` and `<base>/bridge/groups`. Each subscription has a
+two-second deadline and is removed when its read finishes. Discovery uses a
+snapshot of the bridge catalogs and stores the same explicit MQTT topics as
+manual setup. It makes no writes to the bridge. A custom base topic can be
+entered before discovery.
+
+The device picker uses known profile names or the Zigbee2MQTT `action`
+expose. Exact model or vendor/model matches can select the profile
+automatically. Targets are devices with a `light` expose and groups with a
+known light member. If only the group catalog is available, all its groups
+are offered because their members' capabilities cannot be verified.
+Manual entry remains available for omitted devices, absent catalogs, and
+custom configurations.
+[Zigbee2MQTT bridge catalogs](https://www.zigbee2mqtt.io/guide/usage/mqtt_topics_and_messages.html#zigbee2mqttbridgedevices)
+
 ## Gesture overrides
 
 The options flow separates **Light settings** from **Button actions**. The

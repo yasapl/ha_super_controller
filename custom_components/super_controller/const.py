@@ -17,3 +17,5 @@ EVENT_ACTION = "super_controller_action"
 
 CONF_GESTURE_ACTIONS = "gesture_actions"
 RODRET_DOUBLE_ACTIONS = {"on": "double_on", "off": "double_off"}
+
+CONF_Z2M_BASE_TOPIC = "z2m_base_topic"

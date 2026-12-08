@@ -1,7 +1,7 @@
 {
   "config": {
     "step": {
-      "user": {
+      "manual": {
         "title": "Zigbee2MQTT controller",
         "description": "Choose your controller and MQTT device topic. Select one light target, or leave both target fields empty for controller events and custom actions.",
         "data": {
@@ -15,13 +15,47 @@
           "light": "Optional. Leave empty when using a native Zigbee2MQTT target.",
           "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights. Leave the Matter light field empty to use this target."
         }
+      },
+      "user": {
+        "title": "Set up Super Controller",
+        "menu_options": {
+          "discover": "Find Zigbee2MQTT devices",
+          "manual": "Enter topics manually"
+        }
+      },
+      "discover": {
+        "title": "Find Zigbee2MQTT devices",
+        "description": "Enter your Zigbee2MQTT base topic. The default is zigbee2mqtt.",
+        "data": {
+          "z2m_base_topic": "MQTT base topic"
+        }
+      },
+      "discovered_controller": {
+        "title": "Select a controller and target",
+        "description": "Choose a controller by its Zigbee2MQTT name. Leave the model empty to use a recognized profile. Choose one light target or leave both empty for custom actions and events.",
+        "data": {
+          "topic": "Zigbee2MQTT controller",
+          "profile": "Controller profile",
+          "light": "Matter light",
+          "z2m_light_topic": "Zigbee2MQTT light or group"
+        }
+      },
+      "discovery_unavailable": {
+        "title": "No controllers found",
+        "description": "Check the base topic and MQTT connection, or enter the controller topic manually.",
+        "menu_options": {
+          "discover": "Try another base topic",
+          "manual": "Enter topics manually"
+        }
       }
     },
     "error": {
       "invalid_topic": "Enter a complete MQTT device topic without wildcards.",
       "invalid_profile": "Choose a supported controller model.",
       "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
-      "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights."
+      "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
+      "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
+      "select_profile": "Choose a compatible profile for this controller."
     },
     "abort": {
       "already_configured": "This MQTT topic is already configured."
@@ -50,7 +84,8 @@
         "title": "Super Controller",
         "menu_options": {
           "light_settings": "Light settings",
-          "button_actions": "Button actions"
+          "button_actions": "Button actions",
+          "discover_light": "Find a Zigbee2MQTT light or group"
         }
       },
       "button_actions": {
@@ -71,13 +106,35 @@
         "data": {
           "sequence": "Actions"
         }
+      },
+      "discover_light": {
+        "title": "Find a Zigbee2MQTT light or group",
+        "description": "Enter your Zigbee2MQTT base topic. The default is zigbee2mqtt.",
+        "data": {
+          "z2m_base_topic": "MQTT base topic"
+        }
+      },
+      "discovered_light": {
+        "title": "Choose a Zigbee2MQTT light or group",
+        "data": {
+          "z2m_light_topic": "Zigbee2MQTT light or group"
+        }
+      },
+      "discovery_unavailable": {
+        "title": "No lights or groups found",
+        "description": "Check the base topic and MQTT connection, or enter the target topic manually.",
+        "menu_options": {
+          "discover_light": "Try another base topic",
+          "light_settings": "Enter a target manually"
+        }
       }
     },
     "error": {
       "empty_sequence": "Add at least one action.",
       "invalid_sequence": "The action sequence is invalid.",
       "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
-      "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights."
+      "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
+      "invalid_base_topic": "Enter a valid MQTT base topic without wildcards."
     }
   },
   "selector": {

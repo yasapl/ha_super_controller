@@ -25,13 +25,20 @@ from .const import (
     CONF_PROFILE,
     CONF_RATE,
     CONF_TOPIC,
+    CONF_Z2M_BASE_TOPIC,
     CONF_Z2M_LIGHT_TOPIC,
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
     RODRET_DOUBLE_ACTIONS,
 )
-from .profiles import DEFAULT_PROFILE, load_profiles
+from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
+from .z2m_discovery import (
+    DEFAULT_BASE_TOPIC,
+    DiscoveryCatalog,
+    async_discover,
+    valid_base_topic,
+)
 
 # Home Assistant uses either Voluptuous or Probatio depending on its version.
 _forms = getattr(data_entry_flow, "probatio", vol)
@@ -63,10 +70,116 @@ def _z2m_command_topic(user_input: dict[str, Any]) -> str | None:
     return f"{base}/set" if base else None
 
 
+def _topic_picker(choices: dict[str, str]) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[
+                selector.SelectOptionDict(value=topic, label=label)
+                for topic, label in sorted(
+                    choices.items(), key=lambda item: item[1].casefold()
+                )
+            ],
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _base_topic_schema(default: str) -> Any:
+    return _forms.Schema(
+        {_forms.Required(CONF_Z2M_BASE_TOPIC, default=default): selector.TextSelector()}
+    )
+
+
 class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create one controller for each MQTT device topic."""
 
+    _base_topic: str
+    _discovery: DiscoveryCatalog
+
     async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose discovery or manual setup."""
+        return self.async_show_menu(step_id="user", menu_options=["discover", "manual"])
+
+    async def async_step_discover(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read the selected Zigbee2MQTT bridge's inventory."""
+        errors: dict[str, str] = {}
+        base = DEFAULT_BASE_TOPIC
+        if user_input is not None:
+            base = user_input[CONF_Z2M_BASE_TOPIC].strip().rstrip("/")
+            if valid_base_topic(base):
+                self._base_topic = base
+                profiles = await self.hass.async_add_executor_job(load_profiles)
+                self._discovery = await async_discover(self.hass, base, profiles)
+                if self._discovery.remotes:
+                    return await self.async_step_discovered_controller()
+                return self.async_show_menu(
+                    step_id="discovery_unavailable", menu_options=["discover", "manual"]
+                )
+            errors[CONF_Z2M_BASE_TOPIC] = "invalid_base_topic"
+
+        return self.async_show_form(
+            step_id="discover", data_schema=_base_topic_schema(base), errors=errors
+        )
+
+    async def async_step_discovered_controller(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a remote and an optional target by friendly name."""
+        profiles = await self.hass.async_add_executor_job(load_profiles)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            topic = user_input[CONF_TOPIC]
+            remote = self._discovery.remotes[topic]
+            model = user_input.get(CONF_PROFILE) or remote.profile
+            if model is None:
+                errors[CONF_PROFILE] = "select_profile"
+            else:
+                errors = _target_errors(user_input, topic)
+                if not errors:
+                    return await self._async_save_controller(
+                        {
+                            **user_input,
+                            CONF_Z2M_BASE_TOPIC: self._base_topic,
+                        },
+                        topic,
+                        model,
+                        profiles[model],
+                    )
+
+        fields = {
+            _forms.Required(CONF_TOPIC): _topic_picker(
+                {
+                    topic: f"{remote.name} ({remote.model})"
+                    if remote.model
+                    else remote.name
+                    for topic, remote in self._discovery.remotes.items()
+                }
+            ),
+            _forms.Optional(CONF_PROFILE): _topic_picker(
+                {model: profile.name for model, profile in profiles.items()}
+            ),
+            _forms.Optional(CONF_LIGHT): _matter_light,
+        }
+        if self._discovery.targets:
+            fields[_forms.Optional(CONF_Z2M_LIGHT_TOPIC)] = _topic_picker(
+                self._discovery.targets
+            )
+        else:
+            fields[_forms.Optional(CONF_Z2M_LIGHT_TOPIC)] = selector.TextSelector()
+
+        return self.async_show_form(
+            step_id="discovered_controller",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(fields), user_input
+            ),
+            errors=errors,
+        )
+
+    async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Validate the device topic and store the selected target."""
@@ -85,16 +198,8 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
             ):
                 errors = _target_errors(user_input, topic)
                 if not errors:
-                    await self.async_set_unique_id(topic)
-                    self._abort_if_unique_id_configured()
-                    return self.async_create_entry(
-                        title=f"{profiles[model].name} · {topic}",
-                        data={
-                            **user_input,
-                            CONF_TOPIC: topic,
-                            CONF_PROFILE: model,
-                            CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
-                        },
+                    return await self._async_save_controller(
+                        user_input, topic, model, profiles[model]
                     )
             else:
                 errors[CONF_TOPIC] = "invalid_topic"
@@ -104,28 +209,36 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 _forms.Required(
                     CONF_TOPIC, description={"suggested_value": "zigbee2mqtt/"}
                 ): selector.TextSelector(),
-                _forms.Required(
-                    CONF_PROFILE, default=DEFAULT_PROFILE
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=[
-                            selector.SelectOptionDict(value=model, label=profile.name)
-                            for model, profile in sorted(
-                                profiles.items(),
-                                key=lambda item: item[1].name.casefold(),
-                            )
-                        ],
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
+                _forms.Required(CONF_PROFILE, default=DEFAULT_PROFILE): _topic_picker(
+                    {model: profile.name for model, profile in profiles.items()}
                 ),
                 _forms.Optional(CONF_LIGHT): _matter_light,
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
             }
         )
         return self.async_show_form(
-            step_id="user",
+            step_id="manual",
             data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
+        )
+
+    async def _async_save_controller(
+        self,
+        user_input: dict[str, Any],
+        topic: str,
+        model: str,
+        profile: ControllerProfile,
+    ) -> ConfigFlowResult:
+        await self.async_set_unique_id(topic)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=f"{profile.name} · {topic}",
+            data={
+                **user_input,
+                CONF_TOPIC: topic,
+                CONF_PROFILE: model,
+                CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+            },
         )
 
     @staticmethod
@@ -139,13 +252,80 @@ class SuperControllerOptions(OptionsFlowWithReload):
     """Edit the target settings or one gesture override."""
 
     _gesture: str
+    _discovered_targets: dict[str, str]
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the options menu."""
         return self.async_show_menu(
-            step_id="init", menu_options=["light_settings", "button_actions"]
+            step_id="init",
+            menu_options=["light_settings", "discover_light", "button_actions"],
+        )
+
+    async def async_step_discover_light(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read a bridge catalog for a new native light target."""
+        data = self.config_entry.data
+        base = data.get(CONF_Z2M_BASE_TOPIC) or data[CONF_TOPIC].rpartition("/")[0]
+        base = base or DEFAULT_BASE_TOPIC
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            base = user_input[CONF_Z2M_BASE_TOPIC].strip().rstrip("/")
+            if valid_base_topic(base):
+                catalog = await async_discover(self.hass, base, {})
+                if catalog.targets:
+                    self._discovered_targets = catalog.targets
+                    return await self.async_step_discovered_light()
+                return self.async_show_menu(
+                    step_id="discovery_unavailable",
+                    menu_options=["discover_light", "light_settings"],
+                )
+            errors[CONF_Z2M_BASE_TOPIC] = "invalid_base_topic"
+
+        return self.async_show_form(
+            step_id="discover_light",
+            data_schema=_base_topic_schema(base),
+            errors=errors,
+        )
+
+    async def async_step_discovered_light(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save the discovered target while keeping the other controller options."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _target_errors(user_input, self.config_entry.data[CONF_TOPIC])
+            if not errors:
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        **self.config_entry.options,
+                        CONF_LIGHT: None,
+                        CONF_Z2M_LIGHT_TOPIC: user_input[CONF_Z2M_LIGHT_TOPIC],
+                    },
+                )
+
+        current = (self.config_entry.data | self.config_entry.options).get(
+            CONF_Z2M_LIGHT_TOPIC
+        )
+        schema = _forms.Schema(
+            {
+                _forms.Required(CONF_Z2M_LIGHT_TOPIC): _topic_picker(
+                    self._discovered_targets
+                )
+            }
+        )
+        return self.async_show_form(
+            step_id="discovered_light",
+            data_schema=self.add_suggested_values_to_schema(
+                schema,
+                {CONF_Z2M_LIGHT_TOPIC: current}
+                if current in self._discovered_targets
+                else None,
+            ),
+            errors=errors,
         )
 
     async def async_step_light_settings(

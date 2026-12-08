@@ -23,12 +23,15 @@ For a manual installation, copy `custom_components/super_controller` into
 Home Assistant's `custom_components` directory, restart Home Assistant, then
 open **Settings → Devices & services → Add integration → Super Controller**.
 
-In the setup flow, choose the controller model and enter its Zigbee2MQTT
-device topic (for example, `zigbee2mqtt/Kitchen RODRET`). Choose a Matter
-light or enter a **Native Zigbee2MQTT light or group topic**, for example
-`zigbee2mqtt/Kitchen lights`. Leave both target fields empty for custom actions
-and automation events only. To change the target later, open **Configure →
-Light settings**.
+In the setup flow, choose **Find Zigbee2MQTT devices** and select your controller
+by name. Choose a compatible profile if the controller's model is not recognized.
+Select a Zigbee2MQTT light or group from the list, or select a Matter light.
+Leave both target fields empty for custom actions and automation events only.
+
+Use **Enter topics manually** if there is no inventory or an expected device
+is missing. You can enter a custom Zigbee2MQTT base topic for discovery.
+To change an existing target, open **Configure → Find a Zigbee2MQTT light or
+group** or edit it directly under **Light settings**.
 
 ## RODRET controls
 
