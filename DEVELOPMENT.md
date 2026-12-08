@@ -1,10 +1,11 @@
 # Super Controller developer handover
 
-Super Controller maps physical remote gestures to Home Assistant actions. The
-implementation at `e733f23` (version `0.1.1`) supports an
-IKEA RODRET E2201 paired with Zigbee2MQTT and one Matter light per remote.
-ControllerX inspired the device-profile approach. The integration runs in
-Home Assistant Core without AppDaemon.
+Super Controller is a Home Assistant custom integration for mapping Zigbee2MQTT
+remote gestures. The implementation merged into `main` at `712adff` includes
+48 device profiles, an action editor, native Matter and Zigbee2MQTT light
+targets, and discovery of remotes, lights, and groups. ControllerX inspired the
+device-profile approach. The integration runs in Home Assistant Core without
+AppDaemon.
 
 Develop Super Controller in this repository (`yasapl/ha_super_controller`).
 [Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
@@ -12,9 +13,9 @@ is a separate integration that owns the native Matter commands. Super Controller
 calls its Home Assistant actions. The `feature/super-controller` branch in that
 repository is the original prototype and serves as historical reference.
 
-## Zigbee2MQTT profile expansion
+## Zigbee2MQTT profiles
 
-The development branch bundles all 48 model profiles with Zigbee2MQTT mappings
+The integration bundles all 48 model profiles with Zigbee2MQTT mappings
 in the pinned ControllerX catalog, including E2201. The setup flow stores a
 model ID in `profile`. Existing entries without it continue to use E2201.
 Entries can use a Matter light, a native Zigbee2MQTT light or group, or run with
@@ -85,7 +86,10 @@ gestures resolve a pending single without waiting out that window. Existing
 | Path | Responsibility |
 | --- | --- |
 | [`__init__.py`](custom_components/super_controller/__init__.py) | Check dependencies, share one command coordinator per light, subscribe each config entry, and clean up on unload or shutdown. |
-| [`config_flow.py`](custom_components/super_controller/config_flow.py) | Set up a RODRET by MQTT topic and light, validate the topic, and reload the entry after options change. |
+| [`config_flow.py`](custom_components/super_controller/config_flow.py) | Set up controllers by discovery or manual topic, select targets, edit gestures, and reload after options change. |
+| [`z2m_discovery.py`](custom_components/super_controller/z2m_discovery.py) | Read the bridge catalogs and build the remote and target pickers. |
+| [`profiles.py`](custom_components/super_controller/profiles.py) | Load the pinned ControllerX catalog and resolve profile gestures. |
+| [`action_sequence.py`](custom_components/super_controller/action_sequence.py) | Validate Home Assistant action sequences while keeping stored options JSON-serializable. |
 | [`controller.py`](custom_components/super_controller/controller.py) | Decode MQTT actions, route gestures, serialize commands per light, and track the active hold and timeout. |
 | [`const.py`](custom_components/super_controller/const.py) and [`translations/en.json`](custom_components/super_controller/translations/en.json) | Persisted keys, defaults, and UI text. |
 | [`manifest.json`](custom_components/super_controller/manifest.json) and [`hacs.json`](hacs.json) | Home Assistant integration metadata and Marketplace packaging metadata. |
@@ -99,7 +103,7 @@ are ignored. The gesture table below describes the RODRET defaults. Two
 matching taps within 350 ms also generate a `double_on` or `double_off` event.
 Tap actions are deferred only for a button with a custom double-press sequence.
 
-| Incoming action | Outgoing action |
+| Incoming action | Outgoing action for a Matter target |
 | --- | --- |
 | `on` | `light.turn_on` |
 | `off` | `light.turn_off`, or `scene.turn_on` / `script.turn_on` for the configured override |
@@ -147,7 +151,8 @@ the light on and short of either movement limit.
 
 The config entry uses the exact MQTT topic as its unique ID. Entry data stores
 `topic` and the initial target fields. Options override the target and can set
-`off_override`, `rate` (1–254 Matter level units per second, default 50), and
+`off_override`, `rate` (1–254, default 50, in brightness levels per second
+or mireds per second for Zigbee2MQTT colour-temperature movement), and
 `max_hold` (1–60 seconds, default 10). Omitting the override restores the
 default light-off action. Changing the topic currently requires setting up
 a new entry.
@@ -161,16 +166,17 @@ API paths when changing the forms.
 ## Set up a development instance
 
 1. Clone this repo and use a test Home Assistant instance with MQTT configured.
-   Install and configure Matter Level Control, and make sure its Move and Stop
-   actions are available in **Developer tools → Actions**. Pair a Matter light
-   that supports both commands.
+   For Matter tests, install and configure Matter Level Control, then pair a
+   light that supports Move and Stop. For native Zigbee2MQTT tests, use a
+   compatible light or group on the same MQTT broker.
 2. Copy `custom_components/super_controller` into the instance's
    `custom_components` directory and restart Home Assistant. For repeatable
    development tests, record the Super Controller commit and the versions of
    Home Assistant and Matter Level Control.
-3. Add **Super Controller** under **Settings → Devices & services**. Use the
-   RODRET's Zigbee2MQTT device topic for hardware tests or a dedicated topic
-   such as `super_controller/dev` for synthetic tests. Select the Matter light.
+3. Add **Super Controller** under **Settings → Devices & services**. Use
+   **Find Zigbee2MQTT devices** for hardware testing or **Enter topics manually**
+   with a dedicated topic such as `super_controller/dev` for synthetic tests.
+   Select the target for the transport you are testing.
 
 ## Verify a change
 
@@ -209,25 +215,25 @@ data:
   but the remote does not, listen to the actual Zigbee2MQTT device topic and
   compare the topic and payload to the table above.
 
-The initial standalone build passed eight local smoke tests on Home Assistant
-2026.9.1 and 2026.11.3 using the HA service registry with simulated MQTT and
-Matter calls. These checked setup and options, normal gestures, invalid and
-retained messages, dependency errors, shared lights, unload, and Stop retry.
-The test harness was local scratch work. This repository has no committed
-automated suite or CI.
+At `712adff`, 28 local smoke tests passed on Home Assistant 2026.9.1 and
+2026.11.3. They used simulated MQTT catalogs and light calls to exercise setup,
+manual fallback, action sequences, double taps, shared targets, native Move/Stop,
+and the missed-release timeout. The test harness was local scratch work. This
+repository has no committed automated suite or CI.
 
-The project owner reported that the RODRET-to-Matter setup worked on their
-Home Assistant instance. The exact device firmware and individual test cases
-were not recorded.
+The project owner verified the original RODRET-to-Matter setup. Live testing of
+the discovery picker, native Zigbee2MQTT targets, and per-gesture action editor
+is pending.
 [Home Assistant MQTT documentation](https://www.home-assistant.io/integrations/mqtt/) · [Zigbee2MQTT IKEA E2201 actions](https://www.zigbee2mqtt.io/devices/E2201.html)
 
 ## Extend and release
 
 - A new remote profile should translate its input into gestures at the input
-  boundary. Reuse the per-light coordinator for native Matter movement so
+  boundary. Reuse the per-target coordinator for native light movement so
   the new profile respects existing holds, releases, and timeouts.
-- Other input protocols, target types, or arbitrary gesture mappings are
-  future work. Direct Matter light control requires Matter Level Control.
+- ZHA and deCONZ input, and built-in cover and media-player target modes,
+  remain future work. Custom Home Assistant actions can already target covers
+  and media players.
 - On Home Assistant 2026.11 and later, use **Settings → Marketplace → Add
   from link** to add the repository for testing.
   When the repository has no GitHub release, the Marketplace uses the latest

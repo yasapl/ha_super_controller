@@ -1,8 +1,9 @@
 # Super Controller
 
 Map physical remote gestures to Home Assistant actions. Choose from 48
-Zigbee2MQTT controller profiles based on the ControllerX catalog. Control a Matter light or a Zigbee2MQTT light or group directly, or use the
-controller's events in automations.
+Zigbee2MQTT controller profiles based on the ControllerX catalog. Control a
+Matter light or a Zigbee2MQTT light or group directly, or use controller
+events in automations.
 
 ## Requirements
 
@@ -13,15 +14,23 @@ controller's events in automations.
   and choose a light that supports Move and Stop. For a native Zigbee2MQTT
   target, check the device's Zigbee2MQTT documentation for movement support.
 
-## Install
+## Install or update
 
 On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add from
 link** and add `yasapl/ha_super_controller`. Connect GitHub if prompted. Open the
 repository in the Marketplace and select **Install**.
 
+For an existing Marketplace installation, open **Settings → Updates**, apply
+the Super Controller update, and restart Home Assistant. During development,
+Marketplace installs the current commit on `main` and displays its commit hash
+as the version. Your existing controller entries are available after restart.
+[Home Assistant Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/#keeping-installations-up-to-date) · [Marketplace versioning](https://contributors.home-assistant.io/marketplace/guides/releases/)
+
 For a manual installation, copy `custom_components/super_controller` into
 Home Assistant's `custom_components` directory, restart Home Assistant, then
 open **Settings → Devices & services → Add integration → Super Controller**.
+
+## Set up a controller
 
 In the setup flow, choose **Find Zigbee2MQTT devices** and select your controller
 by name. Choose a compatible profile if the controller's model is not recognized.
@@ -51,7 +60,8 @@ sends a native Stop on release or after the configured timeout if the release
 is missed. The timeout defaults to 10 seconds. If the timeout Stop fails,
 Super Controller retries it once after one second.
 
-In **Configure**, you can change the target light, movement rate, or timeout.
+Under **Configure → Light settings**, you can change the target, movement rate,
+or timeout.
 Select a scene or script to run on an OFF tap, or clear that selection to
 restore the light-off action.
 
@@ -64,7 +74,7 @@ actions**. Choose a gesture, then select how it should behave.
 | --- | --- |
 | Use profile default | Restore the built-in mapping and any existing OFF tap setting. |
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
-| Disabled | Skip the gesture's built-in action. Controller events are still emitted. |
+| Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
 
 For a RODRET, choose `double_on` or `double_off` to configure the corresponding
 double press. When a button has a custom double action, a single tap waits up
