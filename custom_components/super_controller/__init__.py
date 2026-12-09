@@ -14,6 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 from .action_sequence import async_validate_sequence
 from .const import (
     CONF_GESTURE_ACTIONS,
+    CONF_HA_LIGHT,
     CONF_HOLD_MATTER_LIGHTS,
     CONF_HOLD_Z2M_TOPICS,
     CONF_INPUT_TYPE,
@@ -21,7 +22,6 @@ from .const import (
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
     CONF_MULTI_CLICK_WINDOW,
-    CONF_OFF_OVERRIDE,
     CONF_PROFILE,
     CONF_RATE,
     CONF_TOPIC,
@@ -51,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
     """Connect the configured remote to its target light."""
     settings = entry.data | entry.options
     light = settings.get(CONF_LIGHT)
+    ha_light = settings.get(CONF_HA_LIGHT)
     command_topic = settings.get(CONF_Z2M_LIGHT_TOPIC)
     hold_matter = settings.get(CONF_HOLD_MATTER_LIGHTS, [])
     hold_z2m = settings.get(CONF_HOLD_Z2M_TOPICS, [])
@@ -89,8 +90,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         if (target := lights.get(key)) is None:
             target = lights[key] = LightTarget(
                 hass,
-                entity_id=address if transport == "matter" else None,
+                entity_id=address if transport != "z2m" else None,
                 command_topic=address if transport == "z2m" else None,
+                use_ha_steps=transport == "ha",
             )
         return target
 
@@ -99,6 +101,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         target = get_target("z2m", command_topic)
     elif light:
         target = get_target("matter", light)
+    elif ha_light:
+        target = get_target("ha", ha_light)
     hold_targets = tuple(
         dict.fromkeys(
             [
@@ -128,7 +132,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         multi_click_window=int(
             settings.get(CONF_MULTI_CLICK_WINDOW, DEFAULT_MULTI_CLICK_WINDOW)
         ),
-        off_override=settings.get(CONF_OFF_OVERRIDE),
         gesture_actions=gesture_actions,
         source=source,
         zha_device_id=zha_device_id,

@@ -3,17 +3,18 @@
     "step": {
       "manual": {
         "title": "Zigbee2MQTT controller",
-        "description": "Choose your controller and MQTT device topic. Select one light target, or leave both target fields empty for controller events and custom actions.",
+        "description": "Choose your controller and MQTT device topic. Select one light target, or leave the target fields empty for controller events and custom actions.",
         "data": {
           "profile": "Controller model",
           "topic": "Zigbee2MQTT device topic",
           "light": "Matter light",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
+          "ha_light": "Home Assistant light"
         },
         "data_description": {
           "topic": "Enter the topic of the remote, for example zigbee2mqtt/Kitchen RODRET.",
-          "light": "Optional. Leave empty when using a native Zigbee2MQTT target.",
-          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights. Leave the Matter light field empty to use this target."
+          "light": "Use native movement with Matter Level Control.",
+          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights."
         }
       },
       "user": {
@@ -35,12 +36,13 @@
       },
       "discovered_controller": {
         "title": "Select a controller and target",
-        "description": "Choose a controller by its Zigbee2MQTT name. Leave the model empty to use a recognized profile. Choose one light target or leave both empty for custom actions and events.",
+        "description": "Choose a controller by its Zigbee2MQTT name. Leave the model empty to use a recognized profile. Choose one light target or leave the target fields empty for custom actions and events.",
         "data": {
           "topic": "Zigbee2MQTT controller",
           "profile": "Controller profile",
           "light": "Matter light",
-          "z2m_light_topic": "Zigbee2MQTT light or group"
+          "z2m_light_topic": "Zigbee2MQTT light or group",
+          "ha_light": "Home Assistant light"
         }
       },
       "discovery_unavailable": {
@@ -57,7 +59,8 @@
         "data": {
           "source_entity": "Matter buttons",
           "light": "Matter light",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
+          "ha_light": "Home Assistant light"
         }
       },
       "entity": {
@@ -68,7 +71,8 @@
           "input_attribute": "State attribute",
           "input_gestures": "Additional gesture values",
           "light": "Matter light",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
+          "ha_light": "Home Assistant light"
         },
         "data_description": {
           "input_attribute": "For an attribute such as action, enter its exact name. Leave empty to watch the entity state or its event type.",
@@ -82,14 +86,15 @@
           "device_id": "ZHA device",
           "profile": "Controller profile",
           "light": "Matter light",
-          "z2m_light_topic": "Zigbee2MQTT light or group topic"
+          "z2m_light_topic": "Zigbee2MQTT light or group topic",
+          "ha_light": "Home Assistant light"
         }
       }
     },
     "error": {
       "invalid_topic": "Enter a complete MQTT device topic without wildcards.",
       "invalid_profile": "Choose a supported controller model.",
-      "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
+      "multiple_targets": "Choose one default light target.",
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
       "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
       "select_profile": "Choose a compatible profile for this controller.",
@@ -107,21 +112,22 @@
   "options": {
     "step": {
       "light_settings": {
-        "title": "Controller options",
+        "title": "Light settings",
         "data": {
           "light": "Matter light",
-          "off_override": "Scene or script for an OFF tap",
           "rate": "Movement rate",
           "max_hold": "Maximum hold time in seconds",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
+          "ha_light": "Home Assistant light"
         },
         "data_description": {
-          "off_override": "Clear this field to use the normal light-off action.",
           "rate": "Brightness level units per second, or mireds per second for Zigbee2MQTT colour-temperature movement.",
-          "max_hold": "Sends Stop if the release event is missed.",
-          "light": "Optional. Leave empty when using a native Zigbee2MQTT target.",
-          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights. Leave the Matter light field empty to use this target."
-        }
+          "max_hold": "Stops dimming if the release event is missed.",
+          "light": "Use native movement with Matter Level Control.",
+          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights.",
+          "ha_light": "Use Home Assistant light actions. Hold dimming uses brightness steps on dimmable lights."
+        },
+        "description": "Choose one default light target, or leave all targets blank to use button actions only."
       },
       "init": {
         "title": "Super Controller",
@@ -249,7 +255,7 @@
     },
     "error": {
       "invalid_sequence": "The action sequence is invalid.",
-      "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
+      "multiple_targets": "Choose one default light target.",
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
       "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
       "empty_targets": "Choose at least one target.",

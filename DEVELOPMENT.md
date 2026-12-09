@@ -34,8 +34,10 @@ attribute, and verify an entity-only entry loads with MQTT disabled.
 The integration bundles all 48 model profiles with Zigbee2MQTT mappings
 in the pinned ControllerX catalog, including E2201. The setup flow stores a
 model ID in `profile`. Existing entries without it continue to use E2201.
-Entries can use a Matter light, a native Zigbee2MQTT light or group, or run with
-no target. The same per-target coordinator owns movement for both transports.
+Entries can use a Home Assistant light, a Matter light, a native Zigbee2MQTT light or group, or run with
+no target. The per-target coordinator owns movement for all three target types. Home
+Assistant targets schedule brightness steps and cancel the timer on release,
+timeout, or unload.
 
 `profiles.py` loads `controllerx_profiles.json` in a worker thread. The catalog
 keeps ControllerX target-specific mapping names to make automations and
@@ -106,7 +108,7 @@ defaults still run for gestures without overrides.
 
 Each override runs as its own Home Assistant script in restart mode. Scripts
 receive `controller` (the same fields as the action event), `target_entity_id`
-(the Matter light or `None`), and `target_command_topic` (the Zigbee2MQTT
+(the Home Assistant or Matter light, or `None`), and `target_command_topic` (the Zigbee2MQTT
 command topic or `None`) as template variables. The runner operates
 outside the per-light lock. An overridden release still stops native movement
 owned by the remote. Unload cancels deferred taps and unloads custom scripts.
@@ -114,7 +116,6 @@ owned by the remote. Unload cancels deferred taps and unloads custom scripts.
 The RODRET emits raw taps immediately. Only a button with a custom double
 sequence holds its single-tap action for the configured multi-click window. Other recognized
 gestures resolve a pending single without waiting out that window. Existing
-`off_override` settings still apply when the gesture uses the profile default.
 
 ## Code map
 
@@ -227,10 +228,9 @@ Zigbee2MQTT entries use the exact MQTT topic as their unique ID and store it as
 and their gesture lists), and `input_attribute`. Their unique IDs include
 the sorted entity IDs and optional attribute. All entries store initial target
 fields. Options override the target and can set
-`off_override`, `rate` (1–254, default 50, in brightness levels per second
+`rate` (1–254, default 50, in brightness levels per second
 or mireds per second for Zigbee2MQTT colour-temperature movement), and
-`max_hold` (1–60 seconds, default 10). Omitting the override restores the
-default light-off action. Changing the topic currently requires setting up
+`max_hold` (1–60 seconds, default 10). Changing the topic currently requires setting up
 a new entry.
 
 Preserve saved keys when extending the integration. If their meaning or shape

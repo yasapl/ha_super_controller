@@ -48,6 +48,7 @@ _COLOR_HOLDS = {"hold_colortemp_up": "up", "hold_colortemp_down": "down"}
 _COLOR_STEPS = {"click_colortemp_up": 25, "click_colortemp_down": -25}
 _MQTT_POWER = {"turn_on": "ON", "turn_off": "OFF", "toggle": "TOGGLE"}
 _STOP_RETRY_DELAY = 1
+_HA_STEP_INTERVAL = 0.25
 
 
 _NATIVE_ACTIONS = {
@@ -82,6 +83,7 @@ class ActiveHold:
     direction: str
     attribute: str
     timer: asyncio.TimerHandle | None = None
+    step_timer: asyncio.TimerHandle | None = None
 
 
 class LightTarget:
@@ -93,10 +95,12 @@ class LightTarget:
         *,
         entity_id: str | None,
         command_topic: str | None,
+        use_ha_steps: bool = False,
     ) -> None:
         self.hass = hass
         self.entity_id = entity_id
         self.command_topic = command_topic
+        self.use_ha_steps = use_ha_steps
         self.address = command_topic or entity_id
         self.lock = asyncio.Lock()
         self._hold: ActiveHold | None = None
@@ -127,7 +131,7 @@ class LightTarget:
                 command := self._light_command(action, payload)
             ) is not None and await self._async_stop():
                 service, data = command
-                await self._async_light_command(service, data, remote.off_override)
+                await self._async_light_command(service, data)
 
     def _light_command(
         self, action: str, payload: dict[str, Any]
@@ -198,6 +202,11 @@ class LightTarget:
                         else -remote.rate
                     }
                 )
+            elif self.use_ha_steps:
+                step = max(1, round(remote.rate * _HA_STEP_INTERVAL))
+                if direction == "down":
+                    step = -step
+                await self._async_send_hold_step(hold, step)
             else:
                 await self.hass.services.async_call(
                     MATTER_LEVEL,
@@ -224,7 +233,7 @@ class LightTarget:
         try:
             if self.command_topic:
                 await self._async_publish({f"{hold.attribute}_move": "stop"})
-            else:
+            elif not self.use_ha_steps:
                 await self.hass.services.async_call(
                     MATTER_LEVEL, "stop", {"entity_id": self.entity_id}, blocking=True
                 )
@@ -234,8 +243,37 @@ class LightTarget:
 
         if hold.timer is not None:
             hold.timer.cancel()
+        if hold.step_timer is not None:
+            hold.step_timer.cancel()
         self._hold = None
         return True
+
+    async def _async_send_hold_step(self, hold: ActiveHold, step: int) -> None:
+        await self.hass.services.async_call(
+            "light",
+            "turn_on",
+            {"entity_id": self.entity_id, "brightness_step": step},
+            blocking=True,
+        )
+
+        @callback
+        def elapsed() -> None:
+            self.hass.async_create_task(
+                self._async_continue_hold(hold, step),
+                f"Super Controller brightness step for {self.address}",
+            )
+
+        hold.step_timer = self.hass.loop.call_later(_HA_STEP_INTERVAL, elapsed)
+
+    async def _async_continue_hold(self, hold: ActiveHold, step: int) -> None:
+        async with self.lock:
+            if self._hold is not hold:
+                return
+            try:
+                await self._async_send_hold_step(hold, step)
+            except (HomeAssistantError, TimeoutError) as err:
+                _LOGGER.warning("Brightness step failed for %s: %s", self.address, err)
+                await self._async_stop()
 
     @callback
     def _schedule_stop(
@@ -259,29 +297,19 @@ class LightTarget:
             if not await self._async_stop() and retry:
                 self._schedule_stop(hold, _STOP_RETRY_DELAY, retry=False)
 
-    async def _async_light_command(
-        self, service: str, data: dict[str, int], off_override: str | None
-    ) -> None:
-        domain = "light"
-        target = self.entity_id
-        blocking = True
-        if service == "turn_off" and off_override:
-            target = off_override
-            domain = target.partition(".")[0]
-            service = "turn_on"
-            blocking = False
-
+    async def _async_light_command(self, service: str, data: dict[str, int]) -> None:
         try:
-            if self.command_topic and domain == "light":
+            if self.command_topic:
                 await self._async_publish(self._z2m_light_command(service, data))
             else:
                 await self.hass.services.async_call(
-                    domain, service, {"entity_id": target, **data}, blocking=blocking
+                    "light",
+                    service,
+                    {"entity_id": self.entity_id, **data},
+                    blocking=True,
                 )
         except (HomeAssistantError, TimeoutError) as err:
-            _LOGGER.warning(
-                "%s.%s failed for %s: %s", domain, service, self.address, err
-            )
+            _LOGGER.warning("light.%s failed for %s: %s", service, self.address, err)
 
     @staticmethod
     def _z2m_light_command(service: str, data: dict[str, int]) -> dict[str, str | int]:
@@ -336,7 +364,6 @@ class RemoteController:
         rate: int,
         max_hold: int,
         multi_click_window: int,
-        off_override: str | None,
         gesture_actions: dict[str, list[dict[str, Any]] | None],
         source: EntityInput | None = None,
         zha_device_id: str | None = None,
@@ -359,7 +386,6 @@ class RemoteController:
         self.rate = rate
         self.max_hold = max_hold
         self.double_press_seconds = multi_click_window / 1000
-        self.off_override = off_override
         self.closed = False
         self.next_direction: dict[tuple[LightTarget, str], str] = {}
         self._last_tap: tuple[str, float] | None = None

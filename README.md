@@ -1,7 +1,7 @@
 # Super Controller
 
 Map Zigbee2MQTT and ZHA remotes, Matter buttons, and Home Assistant entity changes
-to actions. Control a Matter light or a Zigbee2MQTT light or group directly,
+to actions. Control a Home Assistant light, Matter light, or Zigbee2MQTT light or group directly,
 or use custom actions and automation events.
 
 ## Requirements
@@ -40,8 +40,8 @@ open **Settings → Devices & services → Add integration → Super Controller*
 | Matter | Choose **Matter controller** and select the remote's button entities. A remote with several buttons can use one entry. |
 | Home Assistant | Choose **Home Assistant entity** and select an event entity, sensor, or another entity. Use **State attribute** for an input such as a sensor's `action` attribute. |
 
-Select a Matter light or a Zigbee2MQTT light or group as the default target.
-Leave both fields empty to configure custom actions or use automation events.
+Select a Home Assistant light, a Matter light, or a Zigbee2MQTT light or group as the default target.
+Leave the target fields empty to configure custom actions or use automation events.
 Change the default target under **Configure → Light settings**, or use
 **Find a Zigbee2MQTT light or group** to select a target by name.
 
@@ -64,7 +64,7 @@ already uses shared hold targets, choose **Edit a gesture** to open the editor.
 
 | Option | Behaviour |
 | --- | --- |
-| Use profile default | Restore the built-in mapping and any existing OFF tap setting. |
+| Use profile default | Restore the built-in mapping. |
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
 | Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
 
@@ -124,6 +124,8 @@ triggers:
       topic: zigbee2mqtt/Kitchen remote
       action: toggle
 ```
+
+With a Home Assistant light selected, profile defaults use standard light actions. Holds repeat brightness steps on dimmable lights until release or timeout.
 
 With a Matter light selected, supported profile defaults run on/off, toggle,
 brightness steps and presets, or native Move/Stop. Zigbee2MQTT targets use the

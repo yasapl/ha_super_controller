@@ -22,6 +22,7 @@ from homeassistant.helpers import selector
 from .action_sequence import async_validate_sequence, normalize_matter_targets
 from .const import (
     CONF_GESTURE_ACTIONS,
+    CONF_HA_LIGHT,
     CONF_HOLD_MATTER_LIGHTS,
     CONF_HOLD_Z2M_TOPICS,
     CONF_INPUT_ATTRIBUTE,
@@ -31,7 +32,6 @@ from .const import (
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
     CONF_MULTI_CLICK_WINDOW,
-    CONF_OFF_OVERRIDE,
     CONF_PROFILE,
     CONF_RATE,
     CONF_TOPIC,
@@ -60,6 +60,7 @@ from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, command_topi
 
 # Home Assistant uses either Voluptuous or Probatio depending on its version.
 _forms = getattr(data_entry_flow, "probatio", vol)
+_ha_light = selector.EntitySelector(selector.EntitySelectorConfig(domain="light"))
 _matter_light = selector.EntitySelector(
     selector.EntitySelectorConfig(domain="light", integration="matter")
 )
@@ -87,11 +88,16 @@ def _target_errors(
     user_input: dict[str, Any], remote_topic: str | None
 ) -> dict[str, str]:
     topic = (user_input.get(CONF_Z2M_LIGHT_TOPIC) or "").strip()
-    if not topic:
-        return {}
-    if user_input.get(CONF_LIGHT):
-        return {CONF_Z2M_LIGHT_TOPIC: "multiple_targets"}
-    if (normalized := command_topic(topic)) is None or normalized == remote_topic:
+    targets = [
+        key
+        for key in (CONF_LIGHT, CONF_HA_LIGHT, CONF_Z2M_LIGHT_TOPIC)
+        if (user_input.get(key) or "").strip()
+    ]
+    if len(targets) > 1:
+        return {targets[-1]: "multiple_targets"}
+    if topic and (
+        (normalized := command_topic(topic)) is None or normalized == remote_topic
+    ):
         return {CONF_Z2M_LIGHT_TOPIC: "invalid_target_topic"}
     return {}
 
@@ -195,6 +201,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                             CONF_DEVICE_ID: device_id,
                             CONF_PROFILE: model,
                             CONF_LIGHT: user_input.get(CONF_LIGHT),
+                            CONF_HA_LIGHT: user_input.get(CONF_HA_LIGHT),
                             CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
                         },
                     )
@@ -208,6 +215,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                     {model: profile.name for model, profile in profiles.items()}
                 ),
                 _forms.Optional(CONF_LIGHT): _matter_light,
+                _forms.Optional(CONF_HA_LIGHT): _ha_light,
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
             }
         )
@@ -301,6 +309,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_INPUT_ENTITIES: entities,
                         CONF_INPUT_ATTRIBUTE: attribute,
                         CONF_LIGHT: user_input.get(CONF_LIGHT),
+                        CONF_HA_LIGHT: user_input.get(CONF_HA_LIGHT),
                         CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
                     },
                 )
@@ -316,6 +325,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 else selector.EntitySelector()
             ),
             _forms.Optional(CONF_LIGHT): _matter_light,
+            _forms.Optional(CONF_HA_LIGHT): _ha_light,
             _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
         }
         if not matter:
@@ -392,6 +402,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 {model: profile.name for model, profile in profiles.items()}
             ),
             _forms.Optional(CONF_LIGHT): _matter_light,
+            _forms.Optional(CONF_HA_LIGHT): _ha_light,
         }
         if self._discovery.targets:
             fields[_forms.Optional(CONF_Z2M_LIGHT_TOPIC)] = _topic_picker(
@@ -442,6 +453,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                     {model: profile.name for model, profile in profiles.items()}
                 ),
                 _forms.Optional(CONF_LIGHT): _matter_light,
+                _forms.Optional(CONF_HA_LIGHT): _ha_light,
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
             }
         )
@@ -767,6 +779,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
                     data={
                         **self.config_entry.options,
                         CONF_LIGHT: None,
+                        CONF_HA_LIGHT: None,
                         CONF_Z2M_LIGHT_TOPIC: user_input[CONF_Z2M_LIGHT_TOPIC],
                     },
                 )
@@ -803,20 +816,17 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 options = {
                     **self.config_entry.options,
                     CONF_LIGHT: None,
+                    CONF_HA_LIGHT: None,
                     **user_input,
                     CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
                 }
-                if CONF_OFF_OVERRIDE not in user_input:
-                    options.pop(CONF_OFF_OVERRIDE, None)
                 return self.async_create_entry(title="", data=options)
 
         schema = _forms.Schema(
             {
                 _forms.Optional(CONF_LIGHT): _matter_light,
+                _forms.Optional(CONF_HA_LIGHT): _ha_light,
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
-                _forms.Optional(CONF_OFF_OVERRIDE): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain=["scene", "script"])
-                ),
                 _forms.Required(
                     CONF_RATE, default=DEFAULT_RATE
                 ): selector.NumberSelector(
