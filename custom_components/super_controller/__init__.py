@@ -19,6 +19,7 @@ from .const import (
     CONF_INPUT_TYPE,
     CONF_LIGHT,
     CONF_MAX_HOLD,
+    CONF_MULTI_CLICK_ACTIONS,
     CONF_MULTI_CLICK_WINDOW,
     CONF_OFF_OVERRIDE,
     CONF_PROFILE,
@@ -131,6 +132,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         gesture_actions=gesture_actions,
         source=source,
         zha_device_id=zha_device_id,
+        multi_click_actions=entry.options.get(CONF_MULTI_CLICK_ACTIONS),
     )
     try:
         await remote.async_subscribe(mqtt)

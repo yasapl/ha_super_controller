@@ -129,7 +129,8 @@
           "light_settings": "Light settings",
           "button_actions": "Button actions",
           "discover_light": "Find a Zigbee2MQTT light or group",
-          "multi_click": "Multi-click timing"
+          "multi_click": "Multi-click timing",
+          "multi_click_actions": "Multi-click actions"
         }
       },
       "button_actions_menu": {
@@ -221,10 +222,29 @@
       },
       "multi_click": {
         "title": "Multi-click timing",
-        "description": "Set the maximum time between two taps for a software double press. Clear the field to use the default of {default} ms.",
+        "description": "Set the default maximum time between taps for software multi-click actions. Clear the field to use {default} ms.",
         "data": {
           "multi_click_window": "Time between taps"
         }
+      },
+      "multi_click_actions": {
+        "title": "Multi-click actions",
+        "data": {
+          "binding": "Action"
+        }
+      },
+      "edit_multi_click": {
+        "title": "Configure a multi-click action",
+        "description": "Choose the gesture to count and the maximum time between consecutive clicks. Leave the time blank to use the controller's default of {default} ms.",
+        "data": {
+          "gesture": "Gesture",
+          "click_count": "Number of clicks",
+          "multi_click_window": "Time between clicks"
+        }
+      },
+      "remove_multi_click": {
+        "title": "Remove multi-click action",
+        "description": "Submit to remove the selected action."
       }
     },
     "error": {
@@ -233,7 +253,10 @@
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
       "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
       "empty_targets": "Choose at least one target.",
-      "invalid_multi_click_window": "Enter a positive whole number of milliseconds."
+      "invalid_multi_click_window": "Enter a positive whole number of milliseconds.",
+      "invalid_click_count": "Enter a whole number of clicks, at least two.",
+      "duplicate_click_count": "An action for this gesture and click count already exists.",
+      "invalid_click_gesture": "Select an available tap gesture."
     }
   },
   "selector": {

@@ -8,6 +8,7 @@ CONF_OFF_OVERRIDE = "off_override"
 CONF_RATE = "rate"
 CONF_MAX_HOLD = "max_hold"
 CONF_MULTI_CLICK_WINDOW = "multi_click_window"
+CONF_MULTI_CLICK_ACTIONS = "multi_click_actions"
 DEFAULT_RATE = 50
 DEFAULT_MAX_HOLD = 10
 DEFAULT_MULTI_CLICK_WINDOW = 350

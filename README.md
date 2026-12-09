@@ -68,10 +68,15 @@ already uses shared hold targets, choose **Edit a gesture** to open the editor.
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
 | Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
 
-For controllers with software double-click detection, **Configure →
-Multi-click timing** lets you set the maximum interval between taps. The
-default is 350 ms. Double-click events reported by the device use its own
-timing.
+Open **Configure → Multi-click actions** to choose a gesture, a click count of
+two or more, and an optional maximum interval between consecutive clicks.
+Attach actions using the same editor as **Button actions**. A blank interval
+uses the controller's **Multi-click timing** setting, which defaults to 350 ms.
+
+You can define multiple counts for the same gesture. A shorter count waits
+while a configured longer count is still possible. If the count matches no
+action, the clicks run individually. Gestures reported by the remote, such
+as its own triple-click, stay available in **Button actions**.
 
 ## Assign actions to a gesture
 

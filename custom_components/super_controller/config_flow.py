@@ -29,6 +29,7 @@ from .const import (
     CONF_INPUT_TYPE,
     CONF_LIGHT,
     CONF_MAX_HOLD,
+    CONF_MULTI_CLICK_ACTIONS,
     CONF_MULTI_CLICK_WINDOW,
     CONF_OFF_OVERRIDE,
     CONF_PROFILE,
@@ -46,6 +47,7 @@ from .const import (
     MATTER_LEVEL,
     RODRET_DOUBLE_ACTIONS,
 )
+from .controller import multi_click_gesture
 from .entity_input import EntityInput, entity_gestures
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
 from .z2m_discovery import (
@@ -481,17 +483,23 @@ class SuperControllerOptions(OptionsFlowWithReload):
     _gesture: str
     _draft_actions: list[dict[str, Any]]
     _discovered_targets: dict[str, str]
+    _multi_click_binding: tuple[str, int, int | None] | None = None
+    _original_multi_click: tuple[str, int] | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the options menu."""
-        menu_options = ["light_settings", "discover_light", "button_actions"]
-        if self._has_software_double_press():
-            menu_options.append("multi_click")
+        menu_options = [
+            "light_settings",
+            "discover_light",
+            "button_actions",
+            "multi_click_actions",
+            "multi_click",
+        ]
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
-    def _has_software_double_press(self) -> bool:
+    def _has_legacy_double_press(self) -> bool:
         data = self.config_entry.data
         return (
             CONF_INPUT_TYPE not in data
@@ -530,6 +538,140 @@ class SuperControllerOptions(OptionsFlowWithReload):
             ),
             description_placeholders={"default": str(DEFAULT_MULTI_CLICK_WINDOW)},
             errors=errors,
+        )
+
+    async def async_step_multi_click_actions(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose an existing binding or set up a new click count."""
+        if user_input is None:
+            self._original_multi_click = None
+            self._multi_click_binding = None
+        bindings = {
+            multi_click_gesture(gesture, int(count), self._has_legacy_double_press()): (
+                gesture,
+                int(count),
+            )
+            for gesture, counts in self.config_entry.options.get(
+                CONF_MULTI_CLICK_ACTIONS, {}
+            ).items()
+            for count in counts
+        }
+        if not bindings:
+            return await self.async_step_edit_multi_click()
+        if user_input is not None:
+            self._original_multi_click = bindings.get(user_input["binding"])
+            return await self.async_step_edit_multi_click()
+
+        choices = {"new": "Add multi-click action"}
+        choices.update(
+            {key: f"{gesture} × {count}" for key, (gesture, count) in bindings.items()}
+        )
+        return self.async_show_form(
+            step_id="multi_click_actions",
+            data_schema=_forms.Schema(
+                {_forms.Required("binding"): _topic_picker(choices)}
+            ),
+        )
+
+    async def async_step_edit_multi_click(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Set the number of taps and maximum interval for one action."""
+        profile = await self._async_input_profile()
+        gestures = {
+            gesture
+            for gesture in profile.gestures
+            if not any(
+                action == "release" or action.startswith("hold_")
+                for action in profile.actions_for(gesture).values()
+            )
+        }
+        existing = self.config_entry.options.get(CONF_MULTI_CLICK_ACTIONS, {})
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            gesture = user_input["gesture"]
+            count = user_input["click_count"]
+            window = user_input.get(CONF_MULTI_CLICK_WINDOW)
+            if gesture not in gestures:
+                errors["gesture"] = "invalid_click_gesture"
+            if not float(count).is_integer() or count < 2:
+                errors["click_count"] = "invalid_click_count"
+            if window is not None and (not float(window).is_integer() or window < 1):
+                errors[CONF_MULTI_CLICK_WINDOW] = "invalid_multi_click_window"
+            if not errors:
+                count = int(count)
+                if (gesture, count) != self._original_multi_click and (
+                    str(count) in existing.get(gesture, {})
+                ):
+                    errors["click_count"] = "duplicate_click_count"
+                else:
+                    self._multi_click_binding = (
+                        gesture,
+                        count,
+                        int(window) if window is not None else None,
+                    )
+                    legacy = self._has_legacy_double_press()
+                    self._gesture = multi_click_gesture(gesture, count, legacy)
+                    previous = (
+                        multi_click_gesture(*self._original_multi_click, legacy)
+                        if self._original_multi_click is not None
+                        else self._gesture
+                    )
+                    overrides = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {})
+                    self._draft_actions = normalize_matter_targets(
+                        overrides.get(previous) or []
+                    )
+                    return await self.async_step_compose_actions()
+
+        if user_input is None and self._original_multi_click is not None:
+            gesture, count = self._original_multi_click
+            user_input = {"gesture": gesture, "click_count": count}
+            if (window := existing[gesture][str(count)]) is not None:
+                user_input[CONF_MULTI_CLICK_WINDOW] = window
+
+        return self.async_show_form(
+            step_id="edit_multi_click",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(
+                    {
+                        _forms.Required("gesture"): _topic_picker(
+                            {gesture: gesture for gesture in gestures}
+                        ),
+                        _forms.Required(
+                            "click_count", default=3
+                        ): selector.NumberSelector(
+                            selector.NumberSelectorConfig(min=2, step=1, mode="box")
+                        ),
+                        _forms.Optional(
+                            CONF_MULTI_CLICK_WINDOW
+                        ): selector.NumberSelector(
+                            selector.NumberSelectorConfig(
+                                min=1, step=1, mode="box", unit_of_measurement="ms"
+                            )
+                        ),
+                    }
+                ),
+                user_input,
+            ),
+            description_placeholders={
+                "default": str(
+                    self.config_entry.options.get(
+                        CONF_MULTI_CLICK_WINDOW, DEFAULT_MULTI_CLICK_WINDOW
+                    )
+                )
+            },
+            errors=errors,
+        )
+
+    async def async_step_remove_multi_click(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove the selected multi-click binding."""
+        if user_input is not None:
+            return self._save_action(None, use_default=True)
+        return self.async_show_form(
+            step_id="remove_multi_click", data_schema=_forms.Schema({})
         )
 
     def _controller_base_topic(self) -> str:
@@ -724,7 +866,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Choose the gesture to customize."""
         gestures = set((await self._async_input_profile()).gestures)
-        if self._has_software_double_press():
+        if self._has_legacy_double_press():
             gestures.update(RODRET_DOUBLE_ACTIONS.values())
         if user_input is not None:
             self._gesture = user_input["gesture"]
@@ -813,6 +955,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
         )
         if self._draft_actions:
             options["save_action_sequence"] = "Save actions"
+        if self._original_multi_click is not None:
+            options["remove_multi_click"] = "Remove multi-click action"
         return self.async_show_menu(
             step_id="compose_actions",
             menu_options=options,
@@ -995,10 +1139,55 @@ class SuperControllerOptions(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         options = dict(self.config_entry.options)
         overrides = dict(options.get(CONF_GESTURE_ACTIONS, {}))
+        if self._multi_click_binding is not None:
+            counts = {
+                gesture: dict(windows)
+                for gesture, windows in options.get(
+                    CONF_MULTI_CLICK_ACTIONS, {}
+                ).items()
+            }
+            if self._original_multi_click is not None:
+                gesture, count = self._original_multi_click
+                counts[gesture].pop(str(count))
+                if not counts[gesture]:
+                    counts.pop(gesture)
+                overrides.pop(
+                    multi_click_gesture(
+                        gesture, count, self._has_legacy_double_press()
+                    ),
+                    None,
+                )
+            if not use_default:
+                gesture, count, window = self._multi_click_binding
+                counts.setdefault(gesture, {})[str(count)] = window
+            if counts:
+                options[CONF_MULTI_CLICK_ACTIONS] = counts
+            else:
+                options.pop(CONF_MULTI_CLICK_ACTIONS, None)
         if use_default:
-            overrides.pop(self._gesture, None)
+            if self._multi_click_binding is None:
+                overrides.pop(self._gesture, None)
         else:
             overrides[self._gesture] = sequence
+        if (
+            self._multi_click_binding is None
+            and sequence is None
+            and self._has_legacy_double_press()
+        ):
+            counts = dict(options.get(CONF_MULTI_CLICK_ACTIONS, {}))
+            for gesture, action in RODRET_DOUBLE_ACTIONS.items():
+                if action == self._gesture and "2" in counts.get(gesture, {}):
+                    windows = dict(counts[gesture])
+                    windows.pop("2")
+                    if windows:
+                        counts[gesture] = windows
+                    else:
+                        counts.pop(gesture)
+                    if counts:
+                        options[CONF_MULTI_CLICK_ACTIONS] = counts
+                    else:
+                        options.pop(CONF_MULTI_CLICK_ACTIONS, None)
+                    break
         if overrides:
             options[CONF_GESTURE_ACTIONS] = overrides
         else:

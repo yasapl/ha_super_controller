@@ -139,7 +139,14 @@ are ignored. The gesture table below describes the RODRET defaults for Matter. S
 [controller guide](docs/controllers.md#ikea-rodret-e2201) for user-facing details. Two
 matching taps within the configured window generate a `double_on` or `double_off` event.
 The optional `multi_click_window` entry option is stored in milliseconds and
-defaults to 350 ms. The same interval determines when a pending tap runs.
+defaults to 350 ms. The same interval determines when a pending legacy tap runs. Custom counts
+are stored under `multi_click_actions`, keyed by base gesture and string count.
+Each value is an interval in milliseconds or `null` to inherit the controller
+window. Action sequences are stored in `gesture_actions` using `<gesture>$<count>`
+keys or the original double-click IDs. The runtime keeps a separate burst per
+configured base gesture and filters candidate counts against each inter-click
+gap. The resolved synthetic event includes `payload.click_count`, and the raw
+gesture events still fire as clicks arrive.
 Tap actions are deferred only for a button with a custom double-press sequence.
 
 | Incoming action | Outgoing action for a Matter target |
