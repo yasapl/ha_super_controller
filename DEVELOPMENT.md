@@ -1,8 +1,8 @@
 # Super Controller developer handover
 
-Super Controller is a Home Assistant custom integration for mapping Zigbee2MQTT
-remote gestures. The implementation merged into `main` at `712adff` includes
-48 device profiles, an action editor, native Matter and Zigbee2MQTT light
+Super Controller is a Home Assistant custom integration for mapping Zigbee2MQTT,
+Matter, and Home Assistant entity gestures. It includes 48 Zigbee2MQTT
+device profiles, an action editor, native Matter and Zigbee2MQTT light
 targets, and discovery of remotes, lights, and groups. ControllerX inspired the
 device-profile approach. The integration runs in Home Assistant Core without
 AppDaemon.
@@ -12,6 +12,22 @@ Develop Super Controller in this repository (`yasapl/ha_super_controller`).
 is a separate integration that owns the native Matter commands. Super Controller
 calls its Home Assistant actions. The `feature/super-controller` branch in that
 repository is the original prototype and serves as historical reference.
+
+## Entity inputs
+
+`entity_input.py` models Home Assistant entity sources and builds their gesture
+profiles. Matter inputs use Home Assistant's Matter `event` entities for
+Generic Switch endpoints. Generic entity inputs read `event_type` from event
+entities or watch a selected state or attribute. Event entities use the entity
+state timestamp to distinguish repeated event types. Entity subscriptions are
+removed on unload, and state updates go through the same gesture dispatcher as
+MQTT messages. Matter Level Control is used for native Matter output, while
+Matter input uses the built-in Matter integration.
+
+Check Matter inputs with both a press-and-release button and a multi-press
+button. Check a generic entity input with an enum sensor or a changing
+attribute, and verify an entity-only entry loads with MQTT disabled.
+[Home Assistant event entity API](https://developers.home-assistant.io/docs/core/entity/event/)
 
 ## Zigbee2MQTT profiles
 
@@ -101,7 +117,8 @@ gestures resolve a pending single without waiting out that window. Existing
 | [`z2m_discovery.py`](custom_components/super_controller/z2m_discovery.py) | Read the bridge catalogs and build the remote and target pickers. |
 | [`profiles.py`](custom_components/super_controller/profiles.py) | Load the pinned ControllerX catalog and resolve profile gestures. |
 | [`action_sequence.py`](custom_components/super_controller/action_sequence.py) | Validate Home Assistant action sequences while keeping stored options JSON-serializable. |
-| [`controller.py`](custom_components/super_controller/controller.py) | Decode MQTT actions, route gestures, serialize commands per light, and track the active hold and timeout. |
+| [`controller.py`](custom_components/super_controller/controller.py) | Subscribe to inputs, route gestures, serialize commands per light, and track the active hold and timeout. |
+| [`entity_input.py`](custom_components/super_controller/entity_input.py) | Resolve Matter and Home Assistant entity gestures and default mappings. |
 | [`const.py`](custom_components/super_controller/const.py) and [`translations/en.json`](custom_components/super_controller/translations/en.json) | Persisted keys, defaults, and UI text. |
 | [`manifest.json`](custom_components/super_controller/manifest.json) and [`hacs.json`](hacs.json) | Home Assistant integration metadata and Marketplace packaging metadata. |
 
@@ -147,7 +164,7 @@ light. Taps still use the existing action override or default light. Custom
 gesture overrides take precedence. Existing entries fall back to their
 default light for brightness holds.
 
-The remote keeps one MQTT subscription and emits one controller event per
+A Zigbee2MQTT remote keeps one MQTT subscription and emits one controller event per
 gesture. It dispatches moves in parallel through the existing per-target
 coordinators. Matching target addresses share a coordinator, and repeated
 selections use it once per gesture. Releases and unload stop only movement
@@ -188,8 +205,11 @@ the light on and short of either movement limit.
 
 ## Configuration compatibility
 
-The config entry uses the exact MQTT topic as its unique ID. Entry data stores
-`topic` and the initial target fields. Options override the target and can set
+Zigbee2MQTT entries use the exact MQTT topic as their unique ID and store it as
+`topic`. Entity entries instead store `input_type`, `input_entities` (entity IDs
+and their gesture lists), and `input_attribute`. Their unique IDs include
+the sorted entity IDs and optional attribute. All entries store initial target
+fields. Options override the target and can set
 `off_override`, `rate` (1–254, default 50, in brightness levels per second
 or mireds per second for Zigbee2MQTT colour-temperature movement), and
 `max_hold` (1–60 seconds, default 10). Omitting the override restores the

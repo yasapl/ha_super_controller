@@ -1,5 +1,36 @@
 # Controllers
 
+## Matter
+
+Select the button event entities exposed by Home Assistant after pairing the
+remote. Each selected button exposes the event types supported by that device.
+With multiple buttons in an entry, the gesture picker prefixes each event type
+with the button entity ID.
+
+| Gesture | Default action with a light target |
+| --- | --- |
+| Single press | Toggle. This uses `multi_press_1`, `short_release` when the button also reports a long press, or `initial_press` on other momentary switches. |
+| `long_press` | Start dimming, alternating direction between holds. |
+| `long_release` | Stop dimming. |
+| `switch_latched` | Toggle. |
+| Other events | Assign an action in **Button actions**. |
+
+## Home Assistant entities
+
+Super Controller reads an event entity’s advertised event types, an enum
+entity’s options, or a binary sensor’s `on` and `off` states. For a sensor or
+attribute with other values, enter each exact value on its own line under
+**Additional gesture values**. For example, an `action` attribute could report
+`brightness_move_up`, `brightness_move_down`, and `brightness_stop`.
+
+With a default target, `on`, `off`, and `toggle` control power, and the three
+brightness gestures start or stop dimming. Use **Button actions** to map
+other values. Two consecutive reports of the same state or attribute value
+count as one change. Event entities can report consecutive presses of the
+same type.
+
+## Zigbee2MQTT
+
 Super Controller includes 48 Zigbee2MQTT profiles from ControllerX. In
 **Find Zigbee2MQTT devices**, choose your remote by its friendly name. If the
 profile is not recognized automatically, use the model or profile ID below

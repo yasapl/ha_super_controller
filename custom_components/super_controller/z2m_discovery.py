@@ -5,13 +5,17 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import dataclass
-from typing import Any
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
 from .profiles import ControllerProfile
+from .zigbee_light import async_configured_mqtt
+
+if TYPE_CHECKING:
+    from homeassistant.components.mqtt import ReceiveMessage
 
 DEFAULT_BASE_TOPIC = "zigbee2mqtt"
 _CATALOG_TIMEOUT = 2
@@ -136,13 +140,13 @@ def build_catalog(
 
 
 async def _async_read_list(
-    hass: HomeAssistant, topic: str
+    hass: HomeAssistant, mqtt: ModuleType, topic: str
 ) -> list[dict[str, Any]] | None:
     """Read one catalog, returning None when it is unavailable."""
     result = hass.loop.create_future()
 
     @callback
-    def receive(message: mqtt.ReceiveMessage) -> None:
+    def receive(message: ReceiveMessage) -> None:
         if result.done():
             return
         try:
@@ -168,10 +172,12 @@ async def async_discover(
     hass: HomeAssistant, base: str, profiles: dict[str, ControllerProfile]
 ) -> DiscoveryCatalog:
     """Subscribe only to the requested bridge catalog topics."""
-    if not mqtt.is_connected(hass):
+    if (mqtt := await async_configured_mqtt(hass)) is None or not mqtt.is_connected(
+        hass
+    ):
         return DiscoveryCatalog({}, {})
     devices, groups = await asyncio.gather(
-        _async_read_list(hass, f"{base}/bridge/devices"),
-        _async_read_list(hass, f"{base}/bridge/groups"),
+        _async_read_list(hass, mqtt, f"{base}/bridge/devices"),
+        _async_read_list(hass, mqtt, f"{base}/bridge/groups"),
     )
     return build_catalog(base, devices, groups, profiles)

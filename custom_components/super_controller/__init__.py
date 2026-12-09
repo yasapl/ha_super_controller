@@ -5,7 +5,6 @@ from __future__ import annotations
 from asyncio import CancelledError
 from weakref import WeakValueDictionary
 
-from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
@@ -29,11 +28,12 @@ from .const import (
     DOMAIN,
     MATTER_LEVEL,
 )
-from .controller import LightTarget, ZigbeeController
+from .controller import LightTarget, RemoteController
+from .entity_input import EntityInput
 from .profiles import DEFAULT_PROFILE, load_profiles
-from .zigbee_light import async_register_zigbee_actions
+from .zigbee_light import async_configured_mqtt, async_register_zigbee_actions
 
-type SuperControllerEntry = ConfigEntry[ZigbeeController]
+type SuperControllerEntry = ConfigEntry[RemoteController]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -44,21 +44,30 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) -> bool:
     """Connect the configured remote to its target light."""
-    if not await mqtt.async_wait_for_mqtt_client(hass):
-        raise ConfigEntryNotReady("Waiting for the Home Assistant MQTT connection")
     settings = entry.data | entry.options
     light = settings.get(CONF_LIGHT)
     command_topic = settings.get(CONF_Z2M_LIGHT_TOPIC)
     hold_matter = settings.get(CONF_HOLD_MATTER_LIGHTS, [])
     hold_z2m = settings.get(CONF_HOLD_Z2M_TOPICS, [])
+    source = EntityInput.from_data(entry.data)
+    mqtt = None
+    if source is None or command_topic or hold_z2m:
+        mqtt = await async_configured_mqtt(hass)
+        if mqtt is None or not await mqtt.async_wait_for_mqtt_client(hass):
+            raise ConfigEntryNotReady("Waiting for the Home Assistant MQTT connection")
     if (hold_matter or (light and not command_topic)) and not (
         hass.services.has_service(MATTER_LEVEL, "move")
         and hass.services.has_service(MATTER_LEVEL, "stop")
     ):
         raise ConfigEntryNotReady("Waiting for Matter Level Control actions")
 
-    profiles = await hass.async_add_executor_job(load_profiles)
-    model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
+    if source is not None:
+        model = source.kind
+        profile = source.profile()
+    else:
+        model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
+        profiles = await hass.async_add_executor_job(load_profiles)
+        profile = profiles[model]
     lights = hass.data.setdefault(
         DOMAIN, WeakValueDictionary[tuple[str, str], LightTarget]()
     )
@@ -94,21 +103,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         for gesture, sequence in entry.options.get(CONF_GESTURE_ACTIONS, {}).items()
     }
 
-    remote = ZigbeeController(
+    remote = RemoteController(
         hass=hass,
         entry_id=entry.entry_id,
-        topic=entry.data[CONF_TOPIC],
+        topic=entry.data.get(CONF_TOPIC),
         model=model,
-        profile=profiles[model],
+        profile=profile,
         target=target,
         hold_targets=hold_targets,
         rate=int(settings.get(CONF_RATE, DEFAULT_RATE)),
         max_hold=int(settings.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)),
         off_override=settings.get(CONF_OFF_OVERRIDE),
         gesture_actions=gesture_actions,
+        source=source,
     )
     try:
-        await remote.async_subscribe()
+        await remote.async_subscribe(mqtt)
     except (Exception, CancelledError):
         await remote.async_close()
         raise

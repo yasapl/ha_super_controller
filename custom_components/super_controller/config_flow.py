@@ -1,4 +1,4 @@
-"""Set up a Zigbee2MQTT controller in Home Assistant."""
+"""Set up controller inputs and target mappings in Home Assistant."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .action_sequence import async_validate_sequence, normalize_matter_targets
@@ -21,6 +22,9 @@ from .const import (
     CONF_GESTURE_ACTIONS,
     CONF_HOLD_MATTER_LIGHTS,
     CONF_HOLD_Z2M_TOPICS,
+    CONF_INPUT_ATTRIBUTE,
+    CONF_INPUT_ENTITIES,
+    CONF_INPUT_TYPE,
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
@@ -32,9 +36,12 @@ from .const import (
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
+    INPUT_ENTITY,
+    INPUT_MATTER,
     MATTER_LEVEL,
     RODRET_DOUBLE_ACTIONS,
 )
+from .entity_input import EntityInput, entity_gestures
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
 from .z2m_discovery import (
     DEFAULT_BASE_TOPIC,
@@ -69,7 +76,9 @@ _native_defaults = {
 }
 
 
-def _target_errors(user_input: dict[str, Any], remote_topic: str) -> dict[str, str]:
+def _target_errors(
+    user_input: dict[str, Any], remote_topic: str | None
+) -> dict[str, str]:
     topic = (user_input.get(CONF_Z2M_LIGHT_TOPIC) or "").strip()
     if not topic:
         return {}
@@ -109,7 +118,7 @@ def _base_topic_schema(default: str) -> Any:
 
 
 class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Create one controller for each MQTT device topic."""
+    """Create a controller from MQTT or Home Assistant entities."""
 
     _base_topic: str
     _discovery: DiscoveryCatalog
@@ -117,8 +126,130 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose discovery or manual setup."""
-        return self.async_show_menu(step_id="user", menu_options=["discover", "manual"])
+        """Choose the remote's input source."""
+        return self.async_show_menu(
+            step_id="user",
+            menu_options={
+                "discover": "Find Zigbee2MQTT devices",
+                "manual": "Enter Zigbee2MQTT topics manually",
+                "matter": "Matter controller",
+                "entity": "Home Assistant entity",
+            },
+        )
+
+    async def async_step_matter(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select one or more Matter button event entities."""
+        return await self._async_entity_form(INPUT_MATTER, user_input)
+
+    async def async_step_entity(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select an entity and the states, attribute values, or events to map."""
+        return await self._async_entity_form(INPUT_ENTITY, user_input)
+
+    async def _async_entity_form(
+        self, kind: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        matter = kind == INPUT_MATTER
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            selection = user_input["source_entity"]
+            entity_ids = sorted(set(selection)) if matter else [selection]
+            attribute = (user_input.get(CONF_INPUT_ATTRIBUTE) or "").strip() or None
+            registry = er.async_get(self.hass)
+            states = {
+                entity_id: self.hass.states.get(entity_id) for entity_id in entity_ids
+            }
+            entities = {
+                entity_id: entity_gestures(entity_id, state, attribute)
+                for entity_id, state in states.items()
+            }
+            if not matter and not selection.startswith("event."):
+                custom = (user_input.get("input_gestures") or "").splitlines()
+                entities[selection] = list(
+                    dict.fromkeys(
+                        entities[selection]
+                        + [
+                            name
+                            for line in custom
+                            if (name := line.strip())
+                            and name not in ("unknown", "unavailable")
+                        ]
+                    )
+                )
+            errors = _target_errors(user_input, None)
+            for entity_id, state in states.items():
+                registered = registry.async_get(entity_id)
+                if matter and (
+                    not entity_id.startswith("event.")
+                    or registered is None
+                    or registered.platform != "matter"
+                ):
+                    errors["source_entity"] = "invalid_matter_source"
+                elif state is None and registered is None:
+                    errors["source_entity"] = "invalid_source"
+            if matter and not entities:
+                errors["source_entity"] = "invalid_matter_source"
+            if not matter and attribute and selection.startswith("event."):
+                errors[CONF_INPUT_ATTRIBUTE] = "event_attribute"
+            if not errors and any(not gestures for gestures in entities.values()):
+                field = (
+                    "source_entity"
+                    if matter or selection.startswith("event.")
+                    else "input_gestures"
+                )
+                errors[field] = "no_gestures"
+            if not errors:
+                source_key = "|".join(entity_ids)
+                await self.async_set_unique_id(f"entity:{source_key}:{attribute or ''}")
+                self._abort_if_unique_id_configured()
+                for entry in self._async_current_entries():
+                    if (
+                        (source := EntityInput.from_data(entry.data)) is not None
+                        and source.attribute == attribute
+                        and source.entities.keys() & entities.keys()
+                    ):
+                        return self.async_abort(reason="already_configured")
+                return self.async_create_entry(
+                    title=states[entity_ids[0]].name
+                    if len(entity_ids) == 1 and states[entity_ids[0]] is not None
+                    else source_key,
+                    data={
+                        CONF_INPUT_TYPE: kind,
+                        CONF_INPUT_ENTITIES: entities,
+                        CONF_INPUT_ATTRIBUTE: attribute,
+                        CONF_LIGHT: user_input.get(CONF_LIGHT),
+                        CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+                    },
+                )
+
+        fields = {
+            _forms.Required("source_entity"): (
+                selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain="event", integration="matter", multiple=True
+                    )
+                )
+                if matter
+                else selector.EntitySelector()
+            ),
+            _forms.Optional(CONF_LIGHT): _matter_light,
+            _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
+        }
+        if not matter:
+            fields[_forms.Optional(CONF_INPUT_ATTRIBUTE)] = selector.TextSelector()
+            fields[_forms.Optional("input_gestures")] = selector.TextSelector(
+                selector.TextSelectorConfig(multiline=True)
+            )
+        return self.async_show_form(
+            step_id=kind,
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(fields), user_input
+            ),
+            errors=errors,
+        )
 
     async def async_step_discover(
         self, user_input: dict[str, Any] | None = None
@@ -290,7 +421,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         data = self.config_entry.data
         return (
             data.get(CONF_Z2M_BASE_TOPIC)
-            or data[CONF_TOPIC].rpartition("/")[0]
+            or data.get(CONF_TOPIC, "").rpartition("/")[0]
             or DEFAULT_BASE_TOPIC
         )
 
@@ -305,7 +436,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
             command_topics = []
             for topic in topics:
                 settings = {CONF_Z2M_LIGHT_TOPIC: topic}
-                if _target_errors(settings, entry.data[CONF_TOPIC]):
+                if _target_errors(settings, entry.data.get(CONF_TOPIC)):
                     errors[CONF_HOLD_Z2M_TOPICS] = "invalid_target_topic"
                     break
                 if command_topic := _z2m_command_topic(settings):
@@ -372,7 +503,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Save the discovered target while keeping the other controller options."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _target_errors(user_input, self.config_entry.data[CONF_TOPIC])
+            errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
             if not errors:
                 return self.async_create_entry(
                     title="",
@@ -410,7 +541,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Update light settings while preserving gesture mappings."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _target_errors(user_input, self.config_entry.data[CONF_TOPIC])
+            errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
             if not errors:
                 options = {
                     **self.config_entry.options,
@@ -477,10 +608,12 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose the gesture to customize."""
-        model = self.config_entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
-        profiles = await self.hass.async_add_executor_job(load_profiles)
-        gestures = set(profiles[model].gestures)
-        if model == DEFAULT_PROFILE:
+        gestures = set((await self._async_input_profile()).gestures)
+        data = self.config_entry.data
+        if (
+            CONF_INPUT_TYPE not in data
+            and data.get(CONF_PROFILE, DEFAULT_PROFILE) == DEFAULT_PROFILE
+        ):
             gestures.update(RODRET_DOUBLE_ACTIONS.values())
         if user_input is not None:
             self._gesture = user_input["gesture"]
@@ -510,6 +643,13 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 }
             ),
         )
+
+    async def _async_input_profile(self) -> ControllerProfile:
+        data = self.config_entry.data
+        if (source := EntityInput.from_data(data)) is not None:
+            return source.profile()
+        profiles = await self.hass.async_add_executor_job(load_profiles)
+        return profiles[data.get(CONF_PROFILE, DEFAULT_PROFILE)]
 
     async def async_step_action_mode(
         self, user_input: dict[str, Any] | None = None
@@ -590,7 +730,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
             topics = {}
             for value in user_input["targets"]:
                 topic = command_topic(value)
-                if topic is None or topic == self.config_entry.data[CONF_TOPIC]:
+                if topic is None or topic == self.config_entry.data.get(CONF_TOPIC):
                     errors["targets"] = "invalid_target_topic"
                     break
                 topics[topic] = None
@@ -663,9 +803,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         errors: dict[str, str],
     ) -> ConfigFlowResult:
         if user_input is None:
-            model = self.config_entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
-            profiles = await self.hass.async_add_executor_job(load_profiles)
-            actions = profiles[model].actions_for(self._gesture)
+            actions = (await self._async_input_profile()).actions_for(self._gesture)
             preferred = "Zigbee2MQTT Light" if step == "add_zigbee_action" else "Light"
             fallback = (
                 "Light" if preferred == "Zigbee2MQTT Light" else "Zigbee2MQTT Light"

@@ -20,7 +20,9 @@
         "title": "Set up Super Controller",
         "menu_options": {
           "discover": "Find Zigbee2MQTT devices",
-          "manual": "Enter topics manually"
+          "manual": "Enter Zigbee2MQTT topics manually",
+          "matter": "Matter controller",
+          "entity": "Home Assistant entity"
         }
       },
       "discover": {
@@ -47,6 +49,30 @@
           "discover": "Try another base topic",
           "manual": "Enter topics manually"
         }
+      },
+      "matter": {
+        "title": "Matter controller",
+        "description": "Choose the Matter button entities you want to use. You can select multiple buttons on the same remote. Choose a light for default control, or skip the target to configure actions per gesture.",
+        "data": {
+          "source_entity": "Matter buttons",
+          "light": "Matter light",
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+        }
+      },
+      "entity": {
+        "title": "Home Assistant entity",
+        "description": "Choose an entity to use as a controller. You can use an event entity, state changes, or a changing attribute. Choose an optional default light target.",
+        "data": {
+          "source_entity": "Controller entity",
+          "input_attribute": "State attribute",
+          "input_gestures": "Additional gesture values",
+          "light": "Matter light",
+          "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+        },
+        "data_description": {
+          "input_attribute": "For an attribute such as action, enter its exact name. Leave empty to watch the entity state or its event type.",
+          "input_gestures": "Enter each state or attribute value on a separate line. Event types, enum options, and binary sensor states are detected automatically."
+        }
       }
     },
     "error": {
@@ -55,10 +81,14 @@
       "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
       "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
-      "select_profile": "Choose a compatible profile for this controller."
+      "select_profile": "Choose a compatible profile for this controller.",
+      "invalid_matter_source": "Select one or more Matter button event entities.",
+      "invalid_source": "Select an existing Home Assistant entity.",
+      "event_attribute": "Event entities use their event type. Clear the state attribute field.",
+      "no_gestures": "No gestures are available. For a state or attribute input, enter its values. For an event entity, check that it is enabled and exposes event types."
     },
     "abort": {
-      "already_configured": "This MQTT topic is already configured."
+      "already_configured": "This controller input is already configured."
     }
   },
   "options": {

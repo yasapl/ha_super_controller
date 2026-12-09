@@ -1,14 +1,15 @@
 # Super Controller
 
-Map physical remote gestures to Home Assistant actions. Choose from 48
-Zigbee2MQTT controller profiles based on the ControllerX catalog. Control a
-Matter light or a Zigbee2MQTT light or group directly, or use controller
-events in automations.
+Map Zigbee2MQTT remotes, Matter buttons, and Home Assistant entity changes
+to actions. Control a Matter light or a Zigbee2MQTT light or group directly,
+or use custom actions and automation events.
 
 ## Requirements
 
-- Home Assistant with MQTT connected to the same broker as Zigbee2MQTT.
-- A [supported Zigbee2MQTT controller](docs/controllers.md).
+- For Zigbee2MQTT remotes or lights, connect Home Assistant MQTT to the
+  Zigbee2MQTT broker. See the [supported controllers](docs/controllers.md).
+- For a Matter remote, pair it with Home Assistant's Matter integration.
+  The remote must expose at least one button event entity.
 - For a Matter light, install and configure
   [Matter Level Control](https://github.com/yasapl/ha-matter-level-control)
   and choose a light that supports Move and Stop. For a native Zigbee2MQTT
@@ -32,15 +33,19 @@ open **Settings → Devices & services → Add integration → Super Controller*
 
 ## Set up a controller
 
-In the setup flow, choose **Find Zigbee2MQTT devices** and select your controller
-by name. Choose a compatible profile if the controller's model is not recognized.
-Select a Zigbee2MQTT light or group from the list, or select a Matter light.
-Leave both target fields empty for custom actions and automation events only.
+| Input | Setup |
+| --- | --- |
+| Zigbee2MQTT | Choose **Find Zigbee2MQTT devices** or **Enter Zigbee2MQTT topics manually**. Choose a compatible profile if the controller is unrecognized. |
+| Matter | Choose **Matter controller** and select the remote's button entities. A remote with several buttons can use one entry. |
+| Home Assistant | Choose **Home Assistant entity** and select an event entity, sensor, or another entity. Use **State attribute** for an input such as a sensor's `action` attribute. |
 
-Use **Enter topics manually** if there is no inventory or an expected device
-is missing. You can enter a custom Zigbee2MQTT base topic for discovery.
-To change an existing target, open **Configure → Find a Zigbee2MQTT light or
-group** or edit it directly under **Light settings**.
+Select a Matter light or a Zigbee2MQTT light or group as the default target.
+Leave both fields empty to configure custom actions or use automation events.
+Change the default target under **Configure → Light settings**, or use
+**Find a Zigbee2MQTT light or group** to select a target by name.
+
+See [Controllers](docs/controllers.md) for the default mappings and how to
+enter gesture values for a Home Assistant sensor.
 
 ## Native light control
 
@@ -94,8 +99,10 @@ can still edit or clear them under **Button actions → Existing hold targets**.
 
 Supported gestures emit `super_controller_action`. Event data includes the
 controller's `model`, MQTT `topic`, config `entry_id`, raw `action`,
-ControllerX `mappings` by target type, and original MQTT `payload`. For example,
-this Home Assistant automation triggers on the `toggle` gesture from a remote.
+`mappings` by target type, and source `payload`. Entity inputs also include
+`entity_id` and `input_type` (`matter` or `entity`). Use `payload.action` for the
+raw event or state value when several Matter buttons are configured. This
+automation triggers on the `toggle` gesture from a Zigbee2MQTT remote.
 
 ```yaml
 triggers:

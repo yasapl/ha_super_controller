@@ -1,4 +1,4 @@
-"""Handle Zigbee2MQTT gestures and native light commands."""
+"""Route controller gestures to Home Assistant and native light commands."""
 
 from __future__ import annotations
 
@@ -7,16 +7,27 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.components import mqtt
-from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.core import (
+    Context,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.script import SCRIPT_MODE_RESTART, Script
 
 from .const import DOMAIN, EVENT_ACTION, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
+from .entity_input import EntityInput
 from .profiles import DEFAULT_PROFILE, ControllerProfile
 from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, async_publish_light
+
+if TYPE_CHECKING:
+    from homeassistant.components.mqtt import ReceiveMessage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -91,9 +102,9 @@ class LightTarget:
         self._hold: ActiveHold | None = None
 
     async def async_handle(
-        self, remote: ZigbeeController, action: str, payload: dict[str, Any]
+        self, remote: RemoteController, action: str, payload: dict[str, Any]
     ) -> None:
-        """Serialize MQTT gestures and timeout callbacks for this light."""
+        """Serialize gestures and timeout callbacks for this light."""
         async with self.lock:
             if remote.closed:
                 return
@@ -146,7 +157,7 @@ class LightTarget:
             await self._async_stop()
 
     async def _async_alternating_move(
-        self, remote: ZigbeeController, attribute: str
+        self, remote: RemoteController, attribute: str
     ) -> None:
         hold = self._hold
         if (
@@ -162,7 +173,7 @@ class LightTarget:
             remote.next_direction[key] = "down" if direction == "up" else "up"
 
     async def _async_move(
-        self, remote: ZigbeeController, direction: str, attribute: str = "brightness"
+        self, remote: RemoteController, direction: str, attribute: str = "brightness"
     ) -> bool:
         hold = self._hold
         if (
@@ -292,15 +303,15 @@ class LightTarget:
         await async_publish_light(self.hass, self.command_topic, payload)
 
 
-class ZigbeeController:
-    """A single MQTT device subscription and its configured mappings."""
+class RemoteController:
+    """A controller input subscription and its configured mappings."""
 
     def __init__(
         self,
         *,
         hass: HomeAssistant,
         entry_id: str,
-        topic: str,
+        topic: str | None,
         model: str,
         profile: ControllerProfile,
         target: LightTarget | None,
@@ -309,10 +320,12 @@ class ZigbeeController:
         max_hold: int,
         off_override: str | None,
         gesture_actions: dict[str, list[dict[str, Any]] | None],
+        source: EntityInput | None = None,
     ) -> None:
         self.hass = hass
         self.entry_id = entry_id
         self.topic = topic
+        self.source = source
         self.model = model
         self.profile = profile
         self.target = target
@@ -334,7 +347,7 @@ class ZigbeeController:
                 Script(
                     hass,
                     sequence,
-                    f"Super Controller {topic}: {gesture}",
+                    f"Super Controller {topic or entry_id}: {gesture}",
                     DOMAIN,
                     script_mode=SCRIPT_MODE_RESTART,
                 )
@@ -351,13 +364,38 @@ class ZigbeeController:
         self._native_action_lock = asyncio.Lock()
         self._unsubscribe: Callable[[], None] | None = None
 
-    async def async_subscribe(self) -> None:
-        """Subscribe to the configured Zigbee2MQTT device topic."""
-        self._unsubscribe = await mqtt.async_subscribe(
-            self.hass, self.topic, self.async_message
+    async def async_subscribe(self, mqtt: ModuleType | None) -> None:
+        """Subscribe to the configured controller input."""
+        if self.source is not None:
+            self._unsubscribe = async_track_state_change_event(
+                self.hass, self.source.entities, self.async_entity_update
+            )
+        elif self.topic is not None and mqtt is not None:
+            self._unsubscribe = await mqtt.async_subscribe(
+                self.hass, self.topic, self.async_message
+            )
+
+    async def async_entity_update(self, event: Event[EventStateChangedData]) -> None:
+        """Dispatch a gesture from a state change on a selected entity."""
+        source = self.source
+        old, new = event.data["old_state"], event.data["new_state"]
+        if self.closed or source is None or old is None or new is None:
+            return
+        if (gesture := source.changed_gesture(old, new)) is None:
+            return
+        entity_id = event.data["entity_id"]
+        await self._async_handle_gesture(
+            source.gesture_key(entity_id, gesture),
+            {
+                "entity_id": entity_id,
+                "action": gesture,
+                "state": new.state,
+                "previous_state": old.state,
+                "attributes": dict(new.attributes),
+            },
         )
 
-    async def async_message(self, message: mqtt.ReceiveMessage) -> None:
+    async def async_message(self, message: ReceiveMessage) -> None:
         """Ignore retained state and route actions from the selected profile."""
         if self.closed or message.retain:
             return
@@ -368,8 +406,13 @@ class ZigbeeController:
         if not isinstance(payload, dict):
             return
 
-        gesture = payload.get("action")
-        if not isinstance(gesture, str) or gesture not in self.profile.gestures:
+        if isinstance(gesture := payload.get("action"), str):
+            await self._async_handle_gesture(gesture, payload)
+
+    async def _async_handle_gesture(
+        self, gesture: str, payload: dict[str, Any]
+    ) -> None:
+        if gesture not in self.profile.gestures:
             return
 
         self._fire_action(gesture, self.profile.actions_for(gesture), payload)
@@ -459,13 +502,16 @@ class ZigbeeController:
                 await script.async_run(variables, context=Context())
         except (HomeAssistantError, TimeoutError) as err:
             _LOGGER.warning(
-                "Custom action %s failed for %s: %s", gesture, self.topic, err
+                "Custom action %s failed for %s: %s",
+                gesture,
+                self.topic or payload.get("entity_id"),
+                err,
             )
 
     def _action_data(
         self, gesture: str, actions: dict[str, str], payload: dict[str, Any]
     ) -> dict[str, Any]:
-        return {
+        data = {
             "entry_id": self.entry_id,
             "topic": self.topic,
             "model": self.model,
@@ -473,6 +519,9 @@ class ZigbeeController:
             "mappings": actions,
             "payload": payload,
         }
+        if self.source is not None:
+            data.update(input_type=self.source.kind, entity_id=payload["entity_id"])
+        return data
 
     @callback
     def _fire_action(

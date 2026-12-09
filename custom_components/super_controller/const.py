@@ -22,3 +22,9 @@ CONF_Z2M_BASE_TOPIC = "z2m_base_topic"
 
 CONF_HOLD_MATTER_LIGHTS = "hold_matter_lights"
 CONF_HOLD_Z2M_TOPICS = "hold_z2m_topics"
+
+CONF_INPUT_TYPE = "input_type"
+CONF_INPUT_ENTITIES = "input_entities"
+CONF_INPUT_ATTRIBUTE = "input_attribute"
+INPUT_MATTER = "matter"
+INPUT_ENTITY = "entity"
