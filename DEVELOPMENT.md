@@ -74,7 +74,9 @@ The action composer accumulates a draft in the options flow and saves only
 after the user selects **Save actions**. The Zigbee2MQTT and Matter forms
 append ordinary Home Assistant actions to that draft. Zigbee2MQTT supplies
 multiple topics in one call. The Matter form creates a parallel block for
-multiple lights so each receives its own Move or Stop. The Home Assistant
+multiple lights so each receives its own Move or Stop. It stores entity IDs
+under `target` for the visual editor. Editing also normalizes older Matter
+actions that stored the entity ID in `data`. The Home Assistant
 action editor can edit or reorder the entire sequence. Built-in profile
 defaults still run for gestures without overrides.
 

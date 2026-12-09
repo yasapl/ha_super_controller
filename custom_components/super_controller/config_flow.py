@@ -16,7 +16,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
-from .action_sequence import async_validate_sequence
+from .action_sequence import async_validate_sequence, normalize_matter_targets
 from .const import (
     CONF_GESTURE_ACTIONS,
     CONF_HOLD_MATTER_LIGHTS,
@@ -519,7 +519,9 @@ class SuperControllerOptions(OptionsFlowWithReload):
         if user_input is not None:
             mode = user_input["mode"]
             if mode == "custom":
-                self._draft_actions = list(overrides.get(self._gesture) or [])
+                self._draft_actions = normalize_matter_targets(
+                    overrides.get(self._gesture) or []
+                )
                 return await self.async_step_compose_actions()
             if mode == "disabled":
                 return self._save_action(None)
@@ -625,10 +627,16 @@ class SuperControllerOptions(OptionsFlowWithReload):
             service = "stop" if operation == "stop" else "move"
             actions = []
             for entity_id in dict.fromkeys(user_input["targets"]):
-                data: dict[str, Any] = {"entity_id": entity_id}
+                action: dict[str, Any] = {
+                    "action": f"{MATTER_LEVEL}.{service}",
+                    "target": {"entity_id": entity_id},
+                }
                 if operation != "stop":
-                    data.update(direction=operation, rate=self._move_rate(user_input))
-                actions.append({"action": f"{MATTER_LEVEL}.{service}", "data": data})
+                    action["data"] = {
+                        "direction": operation,
+                        "rate": self._move_rate(user_input),
+                    }
+                actions.append(action)
             if actions:
                 self._draft_actions.append(
                     actions[0] if len(actions) == 1 else {"parallel": actions}
@@ -704,7 +712,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 except (vol.Invalid, _forms.Invalid, HomeAssistantError):
                     errors["sequence"] = "invalid_sequence"
                 else:
-                    self._draft_actions = sequence
+                    self._draft_actions = normalize_matter_targets(sequence)
                     return await self.async_step_compose_actions()
 
         schema = _forms.Schema({_forms.Required("sequence"): selector.ActionSelector()})
