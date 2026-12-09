@@ -7,8 +7,10 @@ CONF_Z2M_LIGHT_TOPIC = "z2m_light_topic"
 CONF_OFF_OVERRIDE = "off_override"
 CONF_RATE = "rate"
 CONF_MAX_HOLD = "max_hold"
+CONF_MULTI_CLICK_WINDOW = "multi_click_window"
 DEFAULT_RATE = 50
 DEFAULT_MAX_HOLD = 10
+DEFAULT_MULTI_CLICK_WINDOW = 350
 
 MATTER_LEVEL = "matter_level"
 

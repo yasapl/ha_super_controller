@@ -112,7 +112,7 @@ outside the per-light lock. An overridden release still stops native movement
 owned by the remote. Unload cancels deferred taps and unloads custom scripts.
 
 The RODRET emits raw taps immediately. Only a button with a custom double
-sequence holds its single-tap action for up to 350 ms. Other recognized
+sequence holds its single-tap action for the configured multi-click window. Other recognized
 gestures resolve a pending single without waiting out that window. Existing
 `off_override` settings still apply when the gesture uses the profile default.
 
@@ -137,7 +137,9 @@ The MQTT client subscribes to the Zigbee2MQTT **device topic**, such as
 Retained messages, malformed JSON, and actions absent from the model's profile
 are ignored. The gesture table below describes the RODRET defaults for Matter. See the
 [controller guide](docs/controllers.md#ikea-rodret-e2201) for user-facing details. Two
-matching taps within 350 ms also generate a `double_on` or `double_off` event.
+matching taps within the configured window generate a `double_on` or `double_off` event.
+The optional `multi_click_window` entry option is stored in milliseconds and
+defaults to 350 ms. The same interval determines when a pending tap runs.
 Tap actions are deferred only for a button with a custom double-press sequence.
 
 | Incoming action | Outgoing action for a Matter target |

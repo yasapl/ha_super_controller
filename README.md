@@ -68,6 +68,11 @@ already uses shared hold targets, choose **Edit a gesture** to open the editor.
 | Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
 | Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
 
+For controllers with software double-click detection, **Configure →
+Multi-click timing** lets you set the maximum interval between taps. The
+default is 350 ms. Double-click events reported by the device use its own
+timing.
+
 ## Assign actions to a gesture
 
 A controller with a default light target uses its profile mappings as soon as

@@ -29,6 +29,7 @@ from .const import (
     CONF_INPUT_TYPE,
     CONF_LIGHT,
     CONF_MAX_HOLD,
+    CONF_MULTI_CLICK_WINDOW,
     CONF_OFF_OVERRIDE,
     CONF_PROFILE,
     CONF_RATE,
@@ -36,6 +37,7 @@ from .const import (
     CONF_Z2M_BASE_TOPIC,
     CONF_Z2M_LIGHT_TOPIC,
     DEFAULT_MAX_HOLD,
+    DEFAULT_MULTI_CLICK_WINDOW,
     DEFAULT_RATE,
     DOMAIN,
     INPUT_ENTITY,
@@ -484,13 +486,50 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the options menu."""
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=[
-                "light_settings",
-                "discover_light",
-                "button_actions",
-            ],
+        menu_options = ["light_settings", "discover_light", "button_actions"]
+        if self._has_software_double_press():
+            menu_options.append("multi_click")
+        return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    def _has_software_double_press(self) -> bool:
+        data = self.config_entry.data
+        return (
+            CONF_INPUT_TYPE not in data
+            and data.get(CONF_PROFILE, DEFAULT_PROFILE) == DEFAULT_PROFILE
+        )
+
+    async def async_step_multi_click(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save a custom interval or reset to the built-in default."""
+        errors: dict[str, str] = {}
+        options = dict(self.config_entry.options)
+        if user_input is not None:
+            window = user_input.get(CONF_MULTI_CLICK_WINDOW)
+            if window is None:
+                options.pop(CONF_MULTI_CLICK_WINDOW, None)
+                return self.async_create_entry(title="", data=options)
+            if float(window).is_integer() and window >= 1:
+                options[CONF_MULTI_CLICK_WINDOW] = int(window)
+                return self.async_create_entry(title="", data=options)
+            errors[CONF_MULTI_CLICK_WINDOW] = "invalid_multi_click_window"
+
+        schema = _forms.Schema(
+            {
+                _forms.Optional(CONF_MULTI_CLICK_WINDOW): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1, step=1, mode="box", unit_of_measurement="ms"
+                    )
+                )
+            }
+        )
+        return self.async_show_form(
+            step_id="multi_click",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, options if user_input is None else user_input
+            ),
+            description_placeholders={"default": str(DEFAULT_MULTI_CLICK_WINDOW)},
+            errors=errors,
         )
 
     def _controller_base_topic(self) -> str:
@@ -685,11 +724,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Choose the gesture to customize."""
         gestures = set((await self._async_input_profile()).gestures)
-        data = self.config_entry.data
-        if (
-            CONF_INPUT_TYPE not in data
-            and data.get(CONF_PROFILE, DEFAULT_PROFILE) == DEFAULT_PROFILE
-        ):
+        if self._has_software_double_press():
             gestures.update(RODRET_DOUBLE_ACTIONS.values())
         if user_input is not None:
             self._gesture = user_input["gesture"]

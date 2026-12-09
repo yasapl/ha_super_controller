@@ -127,12 +127,15 @@ The default profile has the following behaviour with a compatible light target.
 | Double tap OFF | Emit `double_off` |
 
 Under **Configure → Button actions**, choose `double_on`
-or `double_off` to configure the corresponding double press. When a button has a custom double action, a single tap waits up
-to 350 ms. A matching second tap runs the double action once and skips both
-single-tap actions. Other buttons keep their normal latency. Native hold and
-release do not wait for the double-press window.
+or `double_off` to configure the corresponding double press. Under
+**Configure → Multi-click timing**, set the maximum time between taps in
+milliseconds. Leave it empty to use 350 ms. A single tap waits for that interval
+only when the button has a custom double action. A matching second tap runs
+the double action once and skips both single-tap actions. Hold and release
+actions continue to run immediately.
 
-A RODRET double press is two identical tap messages within 350 ms. The event
+A software double press is two identical tap messages within the configured
+window. The event
 stream still includes both raw taps and the double event even when a custom
 double action consumes the two single-tap actions.
 

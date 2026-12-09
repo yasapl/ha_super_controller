@@ -47,7 +47,6 @@ _BRIGHTNESS_HOLD_ACTIONS = {*_HOLDS, "hold_brightness_toggle"}
 _COLOR_HOLDS = {"hold_colortemp_up": "up", "hold_colortemp_down": "down"}
 _COLOR_STEPS = {"click_colortemp_up": 25, "click_colortemp_down": -25}
 _MQTT_POWER = {"turn_on": "ON", "turn_off": "OFF", "toggle": "TOGGLE"}
-_DOUBLE_PRESS_SECONDS = 0.35
 _STOP_RETRY_DELAY = 1
 
 
@@ -319,6 +318,7 @@ class RemoteController:
         hold_targets: tuple[LightTarget, ...],
         rate: int,
         max_hold: int,
+        multi_click_window: int,
         off_override: str | None,
         gesture_actions: dict[str, list[dict[str, Any]] | None],
         source: EntityInput | None = None,
@@ -340,6 +340,7 @@ class RemoteController:
         )
         self.rate = rate
         self.max_hold = max_hold
+        self.double_press_seconds = multi_click_window / 1000
         self.off_override = off_override
         self.closed = False
         self.next_direction: dict[tuple[LightTarget, str], str] = {}
@@ -561,7 +562,7 @@ class RemoteController:
             double_gesture is not None
             and previous is not None
             and previous[0] == gesture
-            and now - previous[1] <= _DOUBLE_PRESS_SECONDS
+            and now - previous[1] <= self.double_press_seconds
         )
         self._last_tap = (
             (gesture, now) if double_gesture is not None and not is_double else None
@@ -584,7 +585,9 @@ class RemoteController:
             double_gesture is not None
             and self._gesture_scripts.get(double_gesture) is not None
         ):
-            timer = self.hass.loop.call_later(_DOUBLE_PRESS_SECONDS, self._tap_elapsed)
+            timer = self.hass.loop.call_later(
+                self.double_press_seconds, self._tap_elapsed
+            )
             self._pending_tap = (gesture, payload, timer)
         else:
             dispatch.append((gesture, payload))

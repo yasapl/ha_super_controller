@@ -128,7 +128,8 @@
         "menu_options": {
           "light_settings": "Light settings",
           "button_actions": "Button actions",
-          "discover_light": "Find a Zigbee2MQTT light or group"
+          "discover_light": "Find a Zigbee2MQTT light or group",
+          "multi_click": "Multi-click timing"
         }
       },
       "button_actions_menu": {
@@ -217,6 +218,13 @@
       "invalid_draft": {
         "title": "Review this action sequence",
         "description": "One or more actions in the sequence are invalid."
+      },
+      "multi_click": {
+        "title": "Multi-click timing",
+        "description": "Set the maximum time between two taps for a software double press. Clear the field to use the default of {default} ms.",
+        "data": {
+          "multi_click_window": "Time between taps"
+        }
       }
     },
     "error": {
@@ -224,7 +232,8 @@
       "multiple_targets": "Choose a Matter light or enter a Zigbee2MQTT light topic.",
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
       "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
-      "empty_targets": "Choose at least one target."
+      "empty_targets": "Choose at least one target.",
+      "invalid_multi_click_window": "Enter a positive whole number of milliseconds."
     }
   },
   "selector": {
