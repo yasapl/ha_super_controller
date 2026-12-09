@@ -1,4 +1,4 @@
-"""ControllerX Zigbee2MQTT profile definitions and lookup."""
+"""ControllerX profile definitions and lookup."""
 
 from __future__ import annotations
 
@@ -34,9 +34,14 @@ class ControllerProfile:
 
 
 @cache
-def load_profiles() -> dict[str, ControllerProfile]:
+def load_profiles(integration: str = "z2m") -> dict[str, ControllerProfile]:
     """Load and cache the bundled catalog from a worker thread."""
-    path = Path(__file__).with_name("controllerx_profiles.json")
+    filename = (
+        "controllerx_zha_profiles.json"
+        if integration == "zha"
+        else "controllerx_profiles.json"
+    )
+    path = Path(__file__).with_name(filename)
     catalog = json.loads(path.read_text(encoding="utf-8"))
     return {
         model: ControllerProfile(**profile)

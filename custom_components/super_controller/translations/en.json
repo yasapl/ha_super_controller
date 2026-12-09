@@ -22,7 +22,8 @@
           "discover": "Find Zigbee2MQTT devices",
           "manual": "Enter Zigbee2MQTT topics manually",
           "matter": "Matter controller",
-          "entity": "Home Assistant entity"
+          "entity": "Home Assistant entity",
+          "zha": "ZHA controller"
         }
       },
       "discover": {
@@ -73,6 +74,16 @@
           "input_attribute": "For an attribute such as action, enter its exact name. Leave empty to watch the entity state or its event type.",
           "input_gestures": "Enter each state or attribute value on a separate line. Event types, enum options, and binary sensor states are detected automatically."
         }
+      },
+      "zha": {
+        "title": "ZHA controller",
+        "description": "Choose a paired ZHA controller. Select its ControllerX profile if Super Controller cannot identify the model. Choose a default light or configure actions after setup.",
+        "data": {
+          "device_id": "ZHA device",
+          "profile": "Controller profile",
+          "light": "Matter light",
+          "z2m_light_topic": "Zigbee2MQTT light or group topic"
+        }
       }
     },
     "error": {
@@ -85,7 +96,9 @@
       "invalid_matter_source": "Select one or more Matter button event entities.",
       "invalid_source": "Select an existing Home Assistant entity.",
       "event_attribute": "Event entities use their event type. Clear the state attribute field.",
-      "no_gestures": "No gestures are available. For a state or attribute input, enter its values. For an event entity, check that it is enabled and exposes event types."
+      "no_gestures": "No gestures are available. For a state or attribute input, enter its values. For an event entity, check that it is enabled and exposes event types.",
+      "invalid_zha_device": "Select a device paired through ZHA.",
+      "select_zha_profile": "Choose a ControllerX ZHA profile for this device."
     },
     "abort": {
       "already_configured": "This controller input is already configured."

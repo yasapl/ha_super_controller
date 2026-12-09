@@ -1,0 +1,721 @@
+{
+  "profiles": {
+    "AUA1ZBR2GW": {
+      "mappings": {
+        "Light": {
+          "1_step_color_temp_down": "click_colortemp_down",
+          "1_step_color_temp_up": "click_colortemp_up",
+          "1_step_down": "click_brightness_down",
+          "1_step_up": "click_brightness_up",
+          "1_toggle": "toggle",
+          "2_step_color_temp_down": "click_colortemp_down",
+          "2_step_color_temp_up": "click_colortemp_up",
+          "2_step_down": "click_brightness_down",
+          "2_step_up": "click_brightness_up",
+          "2_toggle": "toggle"
+        }
+      },
+      "name": "Aurora AUA1ZBR2GW"
+    },
+    "E1743": {
+      "mappings": {
+        "Cover": {
+          "move_1_83_0_0": "close",
+          "move_with_on_off_0_83": "open",
+          "off": "toggle_close",
+          "on": "toggle_open",
+          "stop": "stop",
+          "stop_with_on_off": "stop"
+        },
+        "Light": {
+          "move_1_83_0_0": "hold_brightness_down",
+          "move_with_on_off_0_83": "hold_brightness_up",
+          "off": "off",
+          "on": "on",
+          "stop": "release",
+          "stop_with_on_off": "release"
+        },
+        "Media Player": {
+          "move_1_83_0_0": "hold_volume_down",
+          "move_with_on_off_0_83": "hold_volume_up",
+          "off": "next_track",
+          "on": "play_pause",
+          "stop": "release",
+          "stop_with_on_off": "release"
+        },
+        "Switch": {
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "IKEA E1743"
+    },
+    "E1744": {
+      "mappings": {
+        "Light": {
+          "move_0_195_0_0": "hold_brightness_up",
+          "move_1_195_0_0": "hold_brightness_down",
+          "step_0_1_0_0_0": "on_full_brightness",
+          "step_1_1_0_0_0": "on_min_brightness",
+          "stop": "release",
+          "toggle": "toggle"
+        },
+        "Media Player": {
+          "move_0_195_0_0": "hold_volume_up",
+          "move_1_195_0_0": "hold_volume_down",
+          "step_0_1_0_0_0": "next_track",
+          "step_1_1_0_0_0": "previous_track",
+          "stop": "release",
+          "toggle": "play_pause"
+        }
+      },
+      "name": "IKEA E1744"
+    },
+    "E1766": {
+      "mappings": {
+        "Cover": {
+          "down_close": "toggle_close",
+          "stop": "stop",
+          "up_open": "toggle_open"
+        },
+        "Light": {
+          "down_close": "off",
+          "up_open": "on"
+        },
+        "Switch": {
+          "down_close": "off",
+          "up_open": "on"
+        }
+      },
+      "name": "IKEA E1766"
+    },
+    "E1810": {
+      "mappings": {
+        "Light": {
+          "hold_3328_0": "hold_color_up",
+          "hold_3329_0": "hold_color_down",
+          "move_1_83_0_0": "hold_brightness_down",
+          "move_1_84_0_0": "hold_brightness_down",
+          "move_with_on_off_0_83": "hold_brightness_up",
+          "move_with_on_off_0_84": "hold_brightness_up",
+          "press_256_13_0": "click_color_up",
+          "press_257_13_0": "click_color_down",
+          "press_2_0_0": "sync",
+          "release": "release",
+          "step_1_43_5_0_0": "click_brightness_down",
+          "step_with_on_off_0_43_5": "click_brightness_up",
+          "stop": "release",
+          "stop_with_on_off": "release",
+          "toggle": "toggle"
+        },
+        "Media Player": {
+          "hold_3328_0": "next_source",
+          "hold_3329_0": "previous_source",
+          "move_1_83_0_0": "hold_volume_down",
+          "move_1_84_0_0": "hold_volume_down",
+          "move_with_on_off_0_83": "hold_volume_up",
+          "move_with_on_off_0_84": "hold_volume_up",
+          "press_256_13_0": "next_track",
+          "press_257_13_0": "previous_track",
+          "release": "release",
+          "step_1_43_5_0_0": "click_volume_down",
+          "step_with_on_off_0_43_5": "click_volume_up",
+          "stop": "release",
+          "stop_with_on_off": "release",
+          "toggle": "play_pause"
+        }
+      },
+      "name": "IKEA E1810"
+    },
+    "E1812": {
+      "mappings": {
+        "Light": {
+          "move_with_on_off": "hold_brightness_toggle",
+          "on": "toggle",
+          "stop": "release"
+        },
+        "Switch": {
+          "on": "toggle"
+        }
+      },
+      "name": "IKEA E1812"
+    },
+    "E1EG7F": {
+      "mappings": {
+        "Light": {
+          "off": "off",
+          "off_double": "on_min_color_temp",
+          "off_long": "click_color_down",
+          "on": "on",
+          "on_double": "on_full_color_temp",
+          "on_long": "click_color_up",
+          "step_0_1_0": "click_brightness_up",
+          "step_0_2_0": "on_full_brightness",
+          "step_1_1_0": "click_brightness_down",
+          "step_1_2_0": "on_min_brightness"
+        }
+      },
+      "name": "Sengled E1EG7F"
+    },
+    "E2002": {
+      "mappings": {
+        "Light": {
+          "hold_3328_0": "hold_color_up",
+          "hold_3329_0": "hold_color_down",
+          "move_1_83_0_0": "hold_brightness_down",
+          "move_with_on_off_0_83": "hold_brightness_up",
+          "off": "off",
+          "on": "on",
+          "press_256_13_0": "click_color_up",
+          "press_257_13_0": "click_color_down",
+          "release": "release",
+          "stop": "release",
+          "stop_with_on_off": "release"
+        },
+        "Media Player": {
+          "hold_3328_0": "next_source",
+          "hold_3329_0": "previous_source",
+          "move_1_83_0_0": "hold_volume_down",
+          "move_with_on_off_0_83": "hold_volume_up",
+          "off": "click_volume_down",
+          "on": "play_pause",
+          "press_256_13_0": "next_track",
+          "press_257_13_0": "previous_track",
+          "release": "release",
+          "stop": "release",
+          "stop_with_on_off": "release"
+        }
+      },
+      "name": "IKEA E2002"
+    },
+    "E2123": {
+      "mappings": {
+        "Media Player": {
+          "2_initial_press_0": "previous_source",
+          "3_initial_press_0": "next_source",
+          "move_0_255_0_0": "hold_volume_up",
+          "move_1_255_0_0": "hold_volume_down",
+          "move_with_on_off_0_255": "click_volume_up",
+          "move_with_on_off_1_255": "click_volume_down",
+          "play_pause": "play_pause",
+          "step_0_1_0_0_0": "next_track",
+          "step_1_1_0_0_0": "previous_track",
+          "toggle": "play_pause"
+        }
+      },
+      "name": "IKEA E2123"
+    },
+    "E2201": {
+      "mappings": {
+        "Cover": {
+          "move_1_83_0_0": "close",
+          "move_with_on_off_0_83": "open",
+          "off": "toggle_close",
+          "on": "toggle_open",
+          "stop": "stop",
+          "stop_with_on_off": "stop"
+        },
+        "Light": {
+          "move_1_83_0_0": "hold_brightness_down",
+          "move_with_on_off_0_83": "hold_brightness_up",
+          "off": "off",
+          "on": "on",
+          "stop": "release",
+          "stop_with_on_off": "release"
+        },
+        "Media Player": {
+          "move_1_83_0_0": "hold_volume_down",
+          "move_with_on_off_0_83": "hold_volume_up",
+          "off": "next_track",
+          "on": "play_pause",
+          "stop": "release",
+          "stop_with_on_off": "release"
+        },
+        "Switch": {
+          "off": "off",
+          "on": "on"
+        }
+      },
+      "name": "IKEA E2201"
+    },
+    "HG06323": {
+      "mappings": {
+        "Light": {
+          "move_0_51": "hold_brightness_up",
+          "move_1_51": "hold_brightness_down",
+          "off": "off",
+          "on": "on",
+          "step_0_51_10": "click_brightness_up",
+          "step_1_51_10": "click_brightness_down",
+          "stop": "release"
+        }
+      },
+      "name": "Livarno HG06323"
+    },
+    "HueDimmer": {
+      "mappings": {
+        "Light": {
+          "down_hold": "hold_brightness_down",
+          "down_long_release": "release",
+          "down_short_release": "click_brightness_down",
+          "off_hold": "hold_color_down",
+          "off_long_release": "release",
+          "off_short_release": "off",
+          "on_hold": "hold_color_up",
+          "on_long_release": "release",
+          "on_short_release": "on",
+          "up_hold": "hold_brightness_up",
+          "up_long_release": "release",
+          "up_short_release": "click_brightness_up"
+        }
+      },
+      "name": "Philips HueDimmer"
+    },
+    "ICTCG1": {
+      "mappings": {
+        "Light": {
+          "move_1_195": "hold_brightness_down",
+          "move_1_70": "hold_brightness_down",
+          "move_to_level_with_on_off_0_1": "rotate_left_quick",
+          "move_to_level_with_on_off_255_1": "rotate_right_quick",
+          "move_with_on_off_0_195": "on",
+          "move_with_on_off_0_70": "hold_brightness_up",
+          "stop": "release"
+        },
+        "Media Player": {
+          "move_1_195": "hold_volume_down",
+          "move_1_70": "hold_volume_down",
+          "move_to_level_with_on_off_0_1": "rotate_left_quick",
+          "move_to_level_with_on_off_255_1": "rotate_right_quick",
+          "move_with_on_off_0_195": "hold_volume_up",
+          "move_with_on_off_0_70": "hold_volume_up",
+          "stop": "release"
+        }
+      },
+      "name": "IKEA ICTCG1"
+    },
+    "LZL4BWHL01": {
+      "mappings": {
+        "Light": {
+          "move_to_level_with_on_off_0_4": "off",
+          "move_to_level_with_on_off_254_4": "on_full_brightness",
+          "step_1_30_6": "hold_brightness_down",
+          "step_with_on_off_0_30_6": "hold_brightness_up",
+          "stop": "release"
+        }
+      },
+      "name": "Lutron LZL4BWHL01"
+    },
+    "Legrand600083": {
+      "mappings": {
+        "Light": {
+          "1_move_down": "hold_brightness_down",
+          "1_move_up": "hold_brightness_up",
+          "1_off": "off",
+          "1_on": "on",
+          "1_stop": "release"
+        }
+      },
+      "name": "Legrand 600083"
+    },
+    "Legrand600088": {
+      "mappings": {
+        "Light": {
+          "1_move_down": "hold_color_down",
+          "1_move_up": "hold_color_up",
+          "1_off": "off",
+          "1_on": "on",
+          "1_stop": "release",
+          "2_move_down": "hold_brightness_down",
+          "2_move_up": "hold_brightness_up",
+          "2_off": "on_min_brightness",
+          "2_on": "on_full_brightness",
+          "2_stop": "release"
+        }
+      },
+      "name": "Legrand 600088"
+    },
+    "MFKZQ01LM": {
+      "mappings": {
+        "Light": {
+          "flip180": "click_color_up",
+          "flip90": "click_color_down",
+          "knock": "toggle",
+          "rotate_left": "click_brightness_down",
+          "rotate_right": "click_brightness_up",
+          "shake": "on_min_brightness",
+          "slide": "on_full_brightness"
+        }
+      },
+      "name": "Aqara MFKZQ01LM"
+    },
+    "MLI404002": {
+      "mappings": {
+        "Light": {
+          "move_down": "hold_brightness_down",
+          "move_up": "hold_brightness_up",
+          "off": "toggle",
+          "on": "toggle",
+          "recall": "on_full_brightness",
+          "step_down": "click_brightness_down",
+          "step_up": "click_brightness_up",
+          "stop": "release"
+        }
+      },
+      "name": "Müller Licht MLI404002"
+    },
+    "OsramAC025XX00NJ": {
+      "mappings": {
+        "Light": {
+          "1_move_with_on_off": "hold_brightness_up",
+          "1_on": "on",
+          "1_stop": "release",
+          "2_move": "hold_brightness_down",
+          "2_off": "off",
+          "2_stop": "release",
+          "3_move_hue": "release",
+          "3_move_to_color_temp": "sync",
+          "3_move_to_level_with_on_off": null,
+          "3_move_to_saturation": "hold_color_up"
+        }
+      },
+      "name": "OSRAM AC025XX00NJ"
+    },
+    "Philips929002398602": {
+      "mappings": {
+        "Light": {
+          "down_hold": "hold_brightness_down",
+          "down_long_release": "release",
+          "down_short_release": "click_brightness_down",
+          "off_hold": "hold_color_down",
+          "off_long_release": "release",
+          "off_short_release": "click_color_up",
+          "on_hold": "toggle",
+          "on_long_release": "release",
+          "on_short_release": "toggle",
+          "up_hold": "hold_brightness_up",
+          "up_long_release": "release",
+          "up_short_release": "click_brightness_up"
+        }
+      },
+      "name": "Philips 929002398602"
+    },
+    "Philips929003017102": {
+      "mappings": {
+        "Light": {
+          "left_hold": "hold_brightness_toggle",
+          "left_hold_release": "release",
+          "left_press_release": "toggle",
+          "right_hold": "hold_brightness_toggle",
+          "right_long_release": "release",
+          "right_short_release": "toggle"
+        }
+      },
+      "name": "Philips 929003017102"
+    },
+    "SNZB01": {
+      "mappings": {
+        "Light": {
+          "off": "on_min_brightness",
+          "on": "on_full_brightness",
+          "toggle": "toggle"
+        }
+      },
+      "name": "SONOFF SNZB01"
+    },
+    "SmartThingsButton": {
+      "mappings": {
+        "Light": {
+          "button_double_2_0_0_0": "on_full_brightness",
+          "button_hold_3_0_0_0": "set_half_brightness",
+          "button_single_1_0_0_0": "toggle"
+        },
+        "Media Player": {
+          "button_double_2_0_0_0": "next_track",
+          "button_hold_3_0_0_0": "previous_track",
+          "button_single_1_0_0_0": "play_pause"
+        }
+      },
+      "name": "SmartThings Button"
+    },
+    "TS0042": {
+      "mappings": {
+        "Light": {
+          "1_remote_button_double_press": "click_brightness_up",
+          "1_remote_button_long_press": "on_full_brightness",
+          "1_remote_button_short_press": "on",
+          "2_remote_button_double_press": "on_min_brightness",
+          "2_remote_button_short_press": "off"
+        }
+      },
+      "name": "Tuya TS0042"
+    },
+    "TS0043": {
+      "mappings": {
+        "Light": {
+          "1_remote_button_double_press": "click_brightness_up",
+          "1_remote_button_long_press": "click_brightness_down",
+          "1_remote_button_short_press": "toggle",
+          "2_remote_button_double_press": "click_brightness_up",
+          "2_remote_button_long_press": "click_brightness_down",
+          "2_remote_button_short_press": "toggle",
+          "3_remote_button_double_press": "click_brightness_up",
+          "3_remote_button_long_press": "click_brightness_down",
+          "3_remote_button_short_press": "toggle"
+        }
+      },
+      "name": "Tuya TS0043"
+    },
+    "TerncyPP01": {
+      "mappings": {
+        "Light": {
+          "button_double": "on_full_brightness",
+          "button_quadruple": "set_half_brightness",
+          "button_quintuple": "set_half_color_temp",
+          "button_single": "toggle",
+          "button_triple": "on_min_brightness"
+        }
+      },
+      "name": "Terncy PP01"
+    },
+    "TerncySD01": {
+      "mappings": {
+        "Light": {
+          "button_double": "on_full_brightness",
+          "button_quadruple": "set_half_brightness",
+          "button_quintuple": "set_half_color_temp",
+          "button_single": "toggle",
+          "button_triple": "on_min_brightness",
+          "rotate_left": "click_brightness_down",
+          "rotate_right": "click_brightness_up"
+        },
+        "Media Player": {
+          "button_double": "mute",
+          "button_quadruple": "previous_track",
+          "button_quintuple": "next_source",
+          "button_single": "play_pause",
+          "button_triple": "next_track",
+          "rotate_left": "click_volume_down",
+          "rotate_right": "click_volume_up"
+        }
+      },
+      "name": "Terncy SD01"
+    },
+    "TuYaERS10TZBVKAA": {
+      "mappings": {
+        "Light": {
+          "step_brightness": "brightness_from_controller_step",
+          "step_color_temp": "colortemp_from_controller_step",
+          "toggle": "toggle"
+        }
+      },
+      "name": "Tuya ERS10TZBVKAA"
+    },
+    "WXCJKG12LM": {
+      "mappings": {
+        "Light": {
+          "1_double": "on_min_color_temp",
+          "1_long press": "hold_color_down",
+          "1_release": "release",
+          "1_single": "off",
+          "1_triple": null,
+          "2_double": "on_full_color_temp",
+          "2_long press": "hold_color_up",
+          "2_release": "release",
+          "2_single": "on",
+          "2_triple": null,
+          "3_double": "on_min_brightness",
+          "3_long press": "hold_brightness_down",
+          "3_release": "release",
+          "3_single": "click_brightness_down",
+          "3_triple": null,
+          "4_double": "on_full_brightness",
+          "4_long press": "hold_brightness_up",
+          "4_release": "release",
+          "4_single": "click_brightness_up",
+          "4_triple": null
+        }
+      },
+      "name": "Aqara WXCJKG12LM"
+    },
+    "WXCJKG13LM": {
+      "mappings": {
+        "Light": {
+          "1_double": "sync",
+          "1_long": null,
+          "1_release": null,
+          "1_single": "off",
+          "1_triple": null,
+          "2_double": "sync",
+          "2_long": null,
+          "2_release": null,
+          "2_single": "on",
+          "2_triple": null,
+          "3_double": "on_min_brightness",
+          "3_long": "hold_brightness_down",
+          "3_release": "release",
+          "3_single": "click_brightness_down",
+          "3_triple": null,
+          "4_double": "on_full_brightness",
+          "4_long": "hold_brightness_up",
+          "4_release": "release",
+          "4_single": "click_brightness_up",
+          "4_triple": null,
+          "5_double": "on_min_color_temp",
+          "5_long": "hold_color_down",
+          "5_release": "release",
+          "5_single": "click_color_down",
+          "5_triple": null,
+          "6_double": "on_full_color_temp",
+          "6_long": "hold_color_up",
+          "6_release": "release",
+          "6_single": "click_color_up",
+          "6_triple": null
+        },
+        "Media Player": {
+          "1_double": "mute",
+          "1_long": "hold_volume_down",
+          "1_release": "release",
+          "1_single": "click_volume_down",
+          "1_triple": null,
+          "2_double": "play_pause",
+          "2_long": "hold_volume_up",
+          "2_release": "release",
+          "2_single": "click_volume_up",
+          "2_triple": null,
+          "3_double": null,
+          "3_long": null,
+          "3_release": null,
+          "3_single": "previous_track",
+          "3_triple": null,
+          "4_double": null,
+          "4_long": null,
+          "4_release": null,
+          "4_single": "next_track",
+          "4_triple": null,
+          "5_double": null,
+          "5_long": null,
+          "5_release": "release",
+          "5_single": "previous_source",
+          "5_triple": null,
+          "6_double": null,
+          "6_long": null,
+          "6_release": null,
+          "6_single": "next_source",
+          "6_triple": null
+        }
+      },
+      "name": "Aqara WXCJKG13LM"
+    },
+    "WXKG01LM": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "quadruple": "set_half_brightness",
+          "single": "toggle",
+          "triple": "on_min_brightness"
+        }
+      },
+      "name": "Aqara WXKG01LM"
+    },
+    "WXKG02LM": {
+      "mappings": {
+        "Light": {
+          "both_double": "click_brightness_up",
+          "both_long press": "click_brightness_down",
+          "both_single": "toggle",
+          "left_double": "click_brightness_up",
+          "left_long press": "click_brightness_down",
+          "left_single": "toggle",
+          "right_double": "click_brightness_up",
+          "right_long press": "click_brightness_down",
+          "right_single": "toggle"
+        },
+        "Switch": {
+          "both_single": "toggle",
+          "left_single": "toggle",
+          "right_single": "toggle"
+        }
+      },
+      "name": "Aqara WXKG02LM"
+    },
+    "WXKG07LM": {
+      "mappings": {
+        "Light": {
+          "both_double": "click_brightness_up",
+          "both_long press": "click_brightness_down",
+          "both_single": "toggle",
+          "left_double": "click_brightness_up",
+          "left_long press": "click_brightness_down",
+          "left_single": "toggle",
+          "right_double": "click_brightness_up",
+          "right_long press": "click_brightness_down",
+          "right_single": "toggle"
+        },
+        "Switch": {
+          "both_single": "toggle",
+          "left_single": "toggle",
+          "right_single": "toggle"
+        }
+      },
+      "name": "Aqara WXKG07LM"
+    },
+    "WXKG11LMRemote": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "hold": "hold_brightness_toggle",
+          "release": "release",
+          "single": "toggle"
+        }
+      },
+      "name": "Aqara WXKG11LMRemote"
+    },
+    "WXKG11LMSensorSwitch": {
+      "mappings": {
+        "Light": {
+          "double": "on_full_brightness",
+          "quadruple": "set_half_brightness",
+          "single": "toggle",
+          "triple": "on_min_brightness"
+        }
+      },
+      "name": "Aqara WXKG11LMSensorSwitch"
+    },
+    "ZB5121": {
+      "mappings": {
+        "Light": {
+          "move_with_on_off_0_50": "hold_brightness_up",
+          "move_with_on_off_1_50": "hold_brightness_down",
+          "off": "off",
+          "on": "on",
+          "recall_0_1": null,
+          "step_with_on_off_0_32_0": "click_brightness_up",
+          "step_with_on_off_1_32_0": "click_brightness_down",
+          "stop": "release"
+        }
+      },
+      "name": "RGB Genie ZB5121"
+    },
+    "ZB5122": {
+      "mappings": {
+        "Light": {
+          "hold_brightness_down": "hold_brightness_down",
+          "hold_brightness_up": "hold_brightness_up",
+          "move_color_temp": "hold_colortemp_toggle",
+          "move_hue": "hold_xycolor_up",
+          "move_to_color": "click_xycolor_up",
+          "move_to_color_temp": "colortemp_from_controller",
+          "off": "off",
+          "on": "on",
+          "recall_0_1": null,
+          "stop": "release",
+          "stop_move_hue": "release",
+          "stop_move_step": "release"
+        }
+      },
+      "name": "RGB Genie ZB5122"
+    }
+  },
+  "source_commit": "ffbdd972d8d77050fa66d2aecc5c3ef9b4392b03"
+}

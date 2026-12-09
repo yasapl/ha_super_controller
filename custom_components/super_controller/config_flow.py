@@ -12,8 +12,10 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
+from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
@@ -38,6 +40,7 @@ from .const import (
     DOMAIN,
     INPUT_ENTITY,
     INPUT_MATTER,
+    INPUT_ZHA,
     MATTER_LEVEL,
     RODRET_DOUBLE_ACTIONS,
 )
@@ -117,6 +120,24 @@ def _base_topic_schema(default: str) -> Any:
     )
 
 
+def _detect_zha_profile(
+    device: dr.DeviceEntry, profiles: dict[str, ControllerProfile]
+) -> str | None:
+    labels = {label.casefold() for label in (device.model_id, device.model) if label}
+    if "rodret dimmer" in labels:
+        return "E2201"
+    if "tradfri on/off switch" in labels:
+        return "E1743"
+    return next(
+        (
+            model
+            for model, profile in profiles.items()
+            if labels & {model.casefold(), profile.name.casefold()}
+        ),
+        None,
+    )
+
+
 class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create a controller from MQTT or Home Assistant entities."""
 
@@ -132,9 +153,64 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
             menu_options={
                 "discover": "Find Zigbee2MQTT devices",
                 "manual": "Enter Zigbee2MQTT topics manually",
+                "zha": "ZHA controller",
                 "matter": "Matter controller",
                 "entity": "Home Assistant entity",
             },
+        )
+
+    async def async_step_zha(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a ZHA device and a ControllerX profile."""
+        profiles = await self.hass.async_add_executor_job(load_profiles, INPUT_ZHA)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            device_id = user_input[CONF_DEVICE_ID]
+            device = dr.async_get(self.hass).async_get(device_id)
+            errors = _target_errors(user_input, None)
+            if device is None or not any(
+                domain == INPUT_ZHA for domain, _ in device.identifiers
+            ):
+                errors[CONF_DEVICE_ID] = "invalid_zha_device"
+            else:
+                model = user_input.get(CONF_PROFILE) or _detect_zha_profile(
+                    device, profiles
+                )
+                if model not in profiles:
+                    errors[CONF_PROFILE] = "select_zha_profile"
+                if not errors:
+                    await self.async_set_unique_id(f"zha:{device_id}")
+                    self._abort_if_unique_id_configured()
+                    return self.async_create_entry(
+                        title=device.name_by_user
+                        or device.name
+                        or profiles[model].name,
+                        data={
+                            CONF_INPUT_TYPE: INPUT_ZHA,
+                            CONF_DEVICE_ID: device_id,
+                            CONF_PROFILE: model,
+                            CONF_LIGHT: user_input.get(CONF_LIGHT),
+                            CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+                        },
+                    )
+
+        schema = _forms.Schema(
+            {
+                _forms.Required(CONF_DEVICE_ID): selector.DeviceSelector(
+                    selector.DeviceSelectorConfig(filter={"integration": INPUT_ZHA})
+                ),
+                _forms.Optional(CONF_PROFILE): _topic_picker(
+                    {model: profile.name for model, profile in profiles.items()}
+                ),
+                _forms.Optional(CONF_LIGHT): _matter_light,
+                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="zha",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
         )
 
     async def async_step_matter(
@@ -648,7 +724,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
         data = self.config_entry.data
         if (source := EntityInput.from_data(data)) is not None:
             return source.profile()
-        profiles = await self.hass.async_add_executor_job(load_profiles)
+        integration = INPUT_ZHA if data.get(CONF_INPUT_TYPE) == INPUT_ZHA else "z2m"
+        profiles = await self.hass.async_add_executor_job(load_profiles, integration)
         return profiles[data.get(CONF_PROFILE, DEFAULT_PROFILE)]
 
     async def async_step_action_mode(

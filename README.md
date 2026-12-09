@@ -1,6 +1,6 @@
 # Super Controller
 
-Map Zigbee2MQTT remotes, Matter buttons, and Home Assistant entity changes
+Map Zigbee2MQTT and ZHA remotes, Matter buttons, and Home Assistant entity changes
 to actions. Control a Matter light or a Zigbee2MQTT light or group directly,
 or use custom actions and automation events.
 
@@ -36,6 +36,7 @@ open **Settings → Devices & services → Add integration → Super Controller*
 | Input | Setup |
 | --- | --- |
 | Zigbee2MQTT | Choose **Find Zigbee2MQTT devices** or **Enter Zigbee2MQTT topics manually**. Choose a compatible profile if the controller is unrecognized. |
+| ZHA | Choose **ZHA controller** and select a paired device. Choose its ControllerX profile if the model is unrecognized. |
 | Matter | Choose **Matter controller** and select the remote's button entities. A remote with several buttons can use one entry. |
 | Home Assistant | Choose **Home Assistant entity** and select an event entity, sensor, or another entity. Use **State attribute** for an input such as a sensor's `action` attribute. |
 
@@ -100,7 +101,8 @@ can still edit or clear them under **Button actions → Existing hold targets**.
 Supported gestures emit `super_controller_action`. Event data includes the
 controller's `model`, MQTT `topic`, config `entry_id`, raw `action`,
 `mappings` by target type, and source `payload`. Entity inputs also include
-`entity_id` and `input_type` (`matter` or `entity`). Use `payload.action` for the
+`entity_id` and `input_type` (`matter` or `entity`). ZHA inputs include
+`device_id`, `input_type: zha`, and the original ZHA event data as `payload`. Use `payload.action` for the
 raw event or state value when several Matter buttons are configured. This
 automation triggers on the `toggle` gesture from a Zigbee2MQTT remote.
 

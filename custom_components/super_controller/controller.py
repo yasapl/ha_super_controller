@@ -21,9 +21,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.script import SCRIPT_MODE_RESTART, Script
 
-from .const import DOMAIN, EVENT_ACTION, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
+from .const import DOMAIN, EVENT_ACTION, INPUT_ZHA, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
 from .entity_input import EntityInput
 from .profiles import DEFAULT_PROFILE, ControllerProfile
+from .zha_input import ZHA_EVENT, zha_gesture
 from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, async_publish_light
 
 if TYPE_CHECKING:
@@ -321,11 +322,13 @@ class RemoteController:
         off_override: str | None,
         gesture_actions: dict[str, list[dict[str, Any]] | None],
         source: EntityInput | None = None,
+        zha_device_id: str | None = None,
     ) -> None:
         self.hass = hass
         self.entry_id = entry_id
         self.topic = topic
         self.source = source
+        self.zha_device_id = zha_device_id
         self.model = model
         self.profile = profile
         self.target = target
@@ -370,10 +373,23 @@ class RemoteController:
             self._unsubscribe = async_track_state_change_event(
                 self.hass, self.source.entities, self.async_entity_update
             )
+        elif self.zha_device_id is not None:
+            self._unsubscribe = self.hass.bus.async_listen(
+                ZHA_EVENT, self.async_zha_event, event_filter=self._is_zha_device_event
+            )
         elif self.topic is not None and mqtt is not None:
             self._unsubscribe = await mqtt.async_subscribe(
                 self.hass, self.topic, self.async_message
             )
+
+    @callback
+    def _is_zha_device_event(self, data: dict[str, Any]) -> bool:
+        return data.get("device_id") == self.zha_device_id
+
+    async def async_zha_event(self, event: Event) -> None:
+        """Dispatch a ZHA gesture for the selected device."""
+        if not self.closed and (gesture := zha_gesture(self.model, event.data)):
+            await self._async_handle_gesture(gesture, event.data)
 
     async def async_entity_update(self, event: Event[EventStateChangedData]) -> None:
         """Dispatch a gesture from a state change on a selected entity."""
@@ -418,7 +434,7 @@ class RemoteController:
         self._fire_action(gesture, self.profile.actions_for(gesture), payload)
         dispatch = (
             self._rodret_gestures(gesture, payload)
-            if self.model == DEFAULT_PROFILE
+            if self.topic is not None and self.model == DEFAULT_PROFILE
             else [(gesture, payload)]
         )
         for action, action_payload in dispatch:
@@ -521,6 +537,8 @@ class RemoteController:
         }
         if self.source is not None:
             data.update(input_type=self.source.kind, entity_id=payload["entity_id"])
+        elif self.zha_device_id is not None:
+            data.update(input_type=INPUT_ZHA, device_id=self.zha_device_id)
         return data
 
     @callback

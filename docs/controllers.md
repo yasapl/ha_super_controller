@@ -1,5 +1,22 @@
 # Controllers
 
+## ZHA
+
+Choose **ZHA controller** and select a paired device. Super Controller uses
+the device's `zha_event` messages, so a separate button event entity is
+optional. Select a ControllerX profile if the model is unrecognized.
+
+The [bundled ZHA catalog](../custom_components/super_controller/controllerx_zha_profiles.json)
+lists all 37 profiles and their gesture IDs. With a default light target,
+supported power and brightness gestures work immediately. Use **Button actions**
+to map other gestures, including ControllerX gestures for covers and media
+players, to Home Assistant actions.
+
+For IKEA E1743 and E2201, the default mappings use `on` and `off` for taps,
+`move_with_on_off_0_83` and `move_1_83_0_0` for brightness holds, and `stop`
+or `stop_with_on_off` for release. The move rate from the remote can vary
+with its firmware. Super Controller uses the rate set under **Light settings**.
+
 ## Matter
 
 Select the button event entities exposed by Home Assistant after pairing the

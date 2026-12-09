@@ -1,8 +1,8 @@
 # Super Controller developer handover
 
-Super Controller is a Home Assistant custom integration for mapping Zigbee2MQTT,
+Super Controller is a Home Assistant custom integration for mapping Zigbee2MQTT, ZHA,
 Matter, and Home Assistant entity gestures. It includes 48 Zigbee2MQTT
-device profiles, an action editor, native Matter and Zigbee2MQTT light
+and 37 ZHA device profiles, an action editor, native Matter and Zigbee2MQTT light
 targets, and discovery of remotes, lights, and groups. ControllerX inspired the
 device-profile approach. The integration runs in Home Assistant Core without
 AppDaemon.
@@ -29,7 +29,7 @@ button. Check a generic entity input with an enum sensor or a changing
 attribute, and verify an entity-only entry loads with MQTT disabled.
 [Home Assistant event entity API](https://developers.home-assistant.io/docs/core/entity/event/)
 
-## Zigbee2MQTT profiles
+## ControllerX profiles
 
 The integration bundles all 48 model profiles with Zigbee2MQTT mappings
 in the pinned ControllerX catalog, including E2201. The setup flow stores a
@@ -44,7 +44,15 @@ AppDaemon. A profile recognizes action keys even if they have no default
 mapping. Unsupported built-in light actions are available as automation events.
 Direct control covers power and brightness, plus supported Zigbee2MQTT
 colour-temperature actions.
-ZHA and deCONZ use different transports and are outside this catalog.
+The ZHA catalog lives in `controllerx_zha_profiles.json`. Both catalogs come
+from the same ControllerX revision and are refreshed by the same importer.
+
+ZHA entries store `input_type: zha`, the Home Assistant device registry
+`device_id`, and the selected `profile`. The runtime filters native
+`zha_event` messages by device ID and passes the normalized gesture to the
+shared dispatcher. `zha_input.py` handles ControllerX's standard
+command-and-arguments format and the model-specific decoders. When refreshing
+the catalog, check ControllerX's `get_zha_action` overrides for changes.
 
 To refresh the snapshot, check out the desired ControllerX revision and run its
 `docs/gen_device_pages.py` with `apps/controllerx` on `PYTHONPATH` and the

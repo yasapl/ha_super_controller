@@ -6,7 +6,7 @@ from asyncio import CancelledError
 from weakref import WeakValueDictionary
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import CONF_DEVICE_ID, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.typing import ConfigType
@@ -16,6 +16,7 @@ from .const import (
     CONF_GESTURE_ACTIONS,
     CONF_HOLD_MATTER_LIGHTS,
     CONF_HOLD_Z2M_TOPICS,
+    CONF_INPUT_TYPE,
     CONF_LIGHT,
     CONF_MAX_HOLD,
     CONF_OFF_OVERRIDE,
@@ -26,6 +27,7 @@ from .const import (
     DEFAULT_MAX_HOLD,
     DEFAULT_RATE,
     DOMAIN,
+    INPUT_ZHA,
     MATTER_LEVEL,
 )
 from .controller import LightTarget, RemoteController
@@ -50,8 +52,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
     hold_matter = settings.get(CONF_HOLD_MATTER_LIGHTS, [])
     hold_z2m = settings.get(CONF_HOLD_Z2M_TOPICS, [])
     source = EntityInput.from_data(entry.data)
+    zha_device_id = (
+        entry.data.get(CONF_DEVICE_ID)
+        if entry.data.get(CONF_INPUT_TYPE) == INPUT_ZHA
+        else None
+    )
     mqtt = None
-    if source is None or command_topic or hold_z2m:
+    if (source is None and zha_device_id is None) or command_topic or hold_z2m:
         mqtt = await async_configured_mqtt(hass)
         if mqtt is None or not await mqtt.async_wait_for_mqtt_client(hass):
             raise ConfigEntryNotReady("Waiting for the Home Assistant MQTT connection")
@@ -66,7 +73,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         profile = source.profile()
     else:
         model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
-        profiles = await hass.async_add_executor_job(load_profiles)
+        profiles = await hass.async_add_executor_job(
+            load_profiles, INPUT_ZHA if zha_device_id else "z2m"
+        )
         profile = profiles[model]
     lights = hass.data.setdefault(
         DOMAIN, WeakValueDictionary[tuple[str, str], LightTarget]()
@@ -116,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         off_override=settings.get(CONF_OFF_OVERRIDE),
         gesture_actions=gesture_actions,
         source=source,
+        zha_device_id=zha_device_id,
     )
     try:
         await remote.async_subscribe(mqtt)
