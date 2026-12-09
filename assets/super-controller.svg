@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Super Controller</title>
+  <defs>
+    <linearGradient id="remote" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="154" height="154" rx="32" fill="#102337"/>
+  <g transform="rotate(-16 76 67)">
+    <rect x="53" y="25" width="46" height="82" rx="14" fill="#30485d"/>
+    <rect x="53" y="25" width="46" height="82" rx="14" fill="none" stroke="url(#remote)" stroke-width="5"/>
+    <circle cx="76" cy="50" r="13" fill="#102337"/>
+    <path d="M76 43v6m4.5-3.7a6.5 6.5 0 1 1-9 0" fill="none" stroke="#f1f5f9" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M64 74h24M64 89h24" stroke="#102337" stroke-width="10" stroke-linecap="round"/>
+    <path d="M72 74h8m-4-4v8m-4 11h8" stroke="#8dd8e9" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <path d="M109 32a13 13 0 0 1 11 11m-9-21a24 24 0 0 1 19 19" fill="none" stroke="#2dd4bf" stroke-width="3.5" stroke-linecap="round"/>
+  <text x="80" y="128" text-anchor="middle" fill="#fff" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" letter-spacing="3">SUPER</text>
+  <text x="80" y="143" text-anchor="middle" fill="#8dd8e9" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="500" letter-spacing="2">CONTROLLER</text>
+</svg>
