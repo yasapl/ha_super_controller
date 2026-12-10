@@ -814,14 +814,23 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Update light settings while preserving gesture mappings."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
+            values = dict(user_input)
+            manual_topic = (values.pop("manual_z2m_light_topic", "") or "").strip()
+            if manual_topic and values.get(CONF_Z2M_LIGHT_TOPIC):
+                errors["manual_z2m_light_topic"] = "multiple_targets"
+            else:
+                if manual_topic:
+                    values[CONF_Z2M_LIGHT_TOPIC] = manual_topic
+                errors = _target_errors(values, self.config_entry.data.get(CONF_TOPIC))
+                if manual_topic and CONF_Z2M_LIGHT_TOPIC in errors:
+                    errors["manual_z2m_light_topic"] = errors.pop(CONF_Z2M_LIGHT_TOPIC)
             if not errors:
                 options = {
                     **self.config_entry.options,
                     CONF_LIGHT: None,
                     CONF_HA_LIGHT: None,
-                    **user_input,
-                    CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+                    **values,
+                    CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(values),
                 }
                 return self.async_create_entry(title="", data=options)
 
@@ -834,11 +843,20 @@ class SuperControllerOptions(OptionsFlowWithReload):
         choices = await self._async_target_choices(
             [current_topic] if current_topic else []
         )
+        target_fields = {
+            _forms.Optional(CONF_Z2M_LIGHT_TOPIC): (
+                _topic_picker(choices) if choices else selector.TextSelector()
+            )
+        }
+        if choices or values.get("manual_z2m_light_topic"):
+            target_fields[_forms.Optional("manual_z2m_light_topic")] = (
+                selector.TextSelector()
+            )
         schema = _forms.Schema(
             {
                 _forms.Optional(CONF_LIGHT): _matter_light,
                 _forms.Optional(CONF_HA_LIGHT): _ha_light,
-                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): _z2m_target_picker(choices),
+                **target_fields,
                 _forms.Required(
                     CONF_RATE, default=DEFAULT_RATE
                 ): selector.NumberSelector(
