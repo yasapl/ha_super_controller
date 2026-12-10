@@ -107,7 +107,7 @@ def _z2m_command_topic(user_input: dict[str, Any]) -> str | None:
 
 
 def _topic_picker(
-    choices: dict[str, str], *, multiple: bool = False
+    choices: dict[str, str], *, multiple: bool = False, custom_value: bool = False
 ) -> selector.SelectSelector:
     return selector.SelectSelector(
         selector.SelectSelectorConfig(
@@ -118,10 +118,16 @@ def _topic_picker(
                 )
             ],
             multiple=multiple,
-            custom_value=multiple,
+            custom_value=multiple or custom_value,
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )
+
+
+def _z2m_target_picker(choices: dict[str, str]) -> selector.Selector:
+    if choices:
+        return _topic_picker(choices, custom_value=True)
+    return selector.TextSelector()
 
 
 def _base_topic_schema(default: str) -> Any:
@@ -403,13 +409,10 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             _forms.Optional(CONF_LIGHT): _matter_light,
             _forms.Optional(CONF_HA_LIGHT): _ha_light,
-        }
-        if self._discovery.targets:
-            fields[_forms.Optional(CONF_Z2M_LIGHT_TOPIC)] = _topic_picker(
+            _forms.Optional(CONF_Z2M_LIGHT_TOPIC): _z2m_target_picker(
                 self._discovery.targets
-            )
-        else:
-            fields[_forms.Optional(CONF_Z2M_LIGHT_TOPIC)] = selector.TextSelector()
+            ),
+        }
 
         return self.async_show_form(
             step_id="discovered_controller",
@@ -822,11 +825,20 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 }
                 return self.async_create_entry(title="", data=options)
 
+        values = (
+            user_input
+            if user_input is not None
+            else self.config_entry.data | self.config_entry.options
+        )
+        current_topic = values.get(CONF_Z2M_LIGHT_TOPIC)
+        choices = await self._async_target_choices(
+            [current_topic] if current_topic else []
+        )
         schema = _forms.Schema(
             {
                 _forms.Optional(CONF_LIGHT): _matter_light,
                 _forms.Optional(CONF_HA_LIGHT): _ha_light,
-                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
+                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): _z2m_target_picker(choices),
                 _forms.Required(
                     CONF_RATE, default=DEFAULT_RATE
                 ): selector.NumberSelector(
@@ -843,15 +855,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
             step_id="light_settings",
             data_schema=self.add_suggested_values_to_schema(
                 schema,
-                {
-                    key: value
-                    for key, value in (
-                        user_input
-                        if user_input is not None
-                        else self.config_entry.data | self.config_entry.options
-                    ).items()
-                    if value is not None
-                },
+                {key: value for key, value in values.items() if value is not None},
             ),
             errors=errors,
         )

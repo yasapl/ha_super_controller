@@ -124,7 +124,7 @@
           "rate": "Brightness level units per second, or mireds per second for Zigbee2MQTT colour-temperature movement.",
           "max_hold": "Stops dimming if the release event is missed.",
           "light": "Use native movement with Matter Level Control.",
-          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights.",
+          "z2m_light_topic": "Select a discovered light or group, or enter its MQTT topic, such as zigbee2mqtt/Kitchen lights.",
           "ha_light": "Use Home Assistant light actions. Hold dimming uses brightness steps on dimmable lights."
         },
         "description": "Choose one default light target, or leave all targets blank to use button actions only."

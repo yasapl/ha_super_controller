@@ -41,6 +41,8 @@ open **Settings → Devices & services → Add integration → Super Controller*
 | Home Assistant | Choose **Home Assistant entity** and select an event entity, sensor, or another entity. Use **State attribute** for an input such as a sensor's `action` attribute. |
 
 Select a Home Assistant light, a Matter light, or a Zigbee2MQTT light or group as the default target.
+Under **Light settings**, the Zigbee2MQTT target field lists discovered lights
+and groups by name and accepts a manually entered MQTT topic.
 Leave the target fields empty to configure custom actions or use automation events.
 Change the default target under **Configure → Light settings**, or use
 **Find a Zigbee2MQTT light or group** to select a target by name.
