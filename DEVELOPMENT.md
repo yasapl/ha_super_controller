@@ -315,9 +315,11 @@ is pending.
   default-branch commit and displays its hash. Keep the existing `hacs.json`
   filename for Marketplace compatibility.
 - For every release, update the integration manifest version and add a dated
-  entry to [CHANGELOG.md](CHANGELOG.md). Describe user-facing changes, fixes,
-  and any required upgrade steps. After verification, publish a GitHub Release
-  from that commit with the matching version tag. Paste the corresponding
+  entry to [CHANGELOG.md](CHANGELOG.md). Put any required upgrade steps first.
+  Group user-facing changes under short headings and use one concise bullet
+  per change so the notes are easy to scan in the Home Assistant update dialog.
+  Use headings only for sections with changes. After verification, publish a
+  GitHub Release from that commit with the matching version tag. Paste the corresponding
   changelog entry into the GitHub Release description so it appears in the
   Home Assistant Marketplace update dialog. Verify the published release
   includes the notes.
