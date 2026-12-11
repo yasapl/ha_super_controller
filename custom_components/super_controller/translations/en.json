@@ -137,7 +137,8 @@
           "discover_light": "Find a Zigbee2MQTT light or group",
           "multi_click": "Multi-click timing",
           "multi_click_actions": "Multi-click actions",
-          "button_mapper": "Button mapper"
+          "button_mapper": "Button mapper",
+          "controller_profile": "Controller profile"
         }
       },
       "button_actions_menu": {
@@ -266,6 +267,102 @@
         "data": {
           "direction": "Hold direction"
         }
+      },
+      "controller_profile": {
+        "title": "Controller profile",
+        "description": "Map gestures to standard actions for this controller's default light. Custom actions under Button actions take precedence over individual light mappings.",
+        "menu_options": {
+          "profile_gesture": "Map a gesture",
+          "gesture_sequences": "Gesture sequences",
+          "button_alias": "Name a button",
+          "save_controller_profile": "Save as profile",
+          "apply_controller_profile": "Apply saved profile"
+        }
+      },
+      "profile_gesture": {
+        "title": "Choose a gesture",
+        "data": {
+          "gesture": "Gesture"
+        }
+      },
+      "profile_action": {
+        "title": "Map a gesture",
+        "data": {
+          "action": "Light action"
+        }
+      },
+      "button_alias": {
+        "title": "Choose a button",
+        "data": {
+          "button": "Button"
+        }
+      },
+      "edit_button_alias": {
+        "title": "Name a button",
+        "description": "Use a label that identifies the physical button. Clear this field to restore its original name.",
+        "data": {
+          "alias": "Display name"
+        }
+      },
+      "save_controller_profile": {
+        "title": "Save as profile",
+        "description": "Save this light action map, gesture sequences and button names. To update a saved profile, use its existing name.",
+        "data": {
+          "name": "Profile name",
+          "model_default": "Use by default for new remotes of this model"
+        }
+      },
+      "apply_controller_profile": {
+        "title": "Apply saved profile",
+        "description": "Replace this controller's light action map, gesture sequences and button names with the selected profile.",
+        "data": {
+          "name": "Profile"
+        }
+      },
+      "gesture_sequences": {
+        "title": "Gesture sequences",
+        "data": {
+          "sequence": "Sequence"
+        }
+      },
+      "sequence_details": {
+        "title": "Sequence details",
+        "description": "The light action runs when all gesture blocks match.",
+        "data": {
+          "name": "Sequence name",
+          "action": "Light action"
+        }
+      },
+      "sequence_blocks": {
+        "title": "{name}",
+        "description": "{blocks}",
+        "menu_options": {
+          "add_sequence_block": "Add a gesture block",
+          "sequence_details": "Edit name or action",
+          "choose_sequence_block": "Edit, move or remove a block",
+          "save_gesture_sequence": "Save sequence",
+          "remove_gesture_sequence": "Remove sequence"
+        }
+      },
+      "choose_sequence_block": {
+        "title": "Choose a gesture block",
+        "data": {
+          "position": "Block"
+        }
+      },
+      "edit_sequence_block": {
+        "title": "Gesture block",
+        "data": {
+          "gesture": "Gesture",
+          "wait_ms": "Wait at least",
+          "within_ms": "Within",
+          "position": "Position",
+          "remove": "Remove this block"
+        },
+        "data_description": {
+          "wait_ms": "Minimum time since the preceding gesture. The first block starts immediately.",
+          "within_ms": "Time allowed after the minimum wait."
+        }
       }
     },
     "error": {
@@ -277,7 +374,11 @@
       "invalid_multi_click_window": "Enter a positive whole number of milliseconds.",
       "invalid_click_count": "Enter a whole number of clicks, at least two.",
       "duplicate_click_count": "An action for this gesture and click count already exists.",
-      "invalid_click_gesture": "Select an available tap gesture."
+      "invalid_click_gesture": "Select an available tap gesture.",
+      "empty_profile_name": "Enter a name.",
+      "missing_profile_input": "A button or gesture required by this profile is unavailable on this controller.",
+      "duplicate_sequence_name": "A sequence already uses this name.",
+      "overlapping_sequence": "This sequence can finish at the same time as another sequence with the same gestures. Use disjoint timing windows or change the gestures."
     }
   },
   "selector": {

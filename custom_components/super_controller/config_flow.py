@@ -21,7 +21,9 @@ from homeassistant.helpers import selector
 
 from .action_sequence import async_validate_sequence, normalize_matter_targets
 from .const import (
+    CONF_BUTTON_ALIASES,
     CONF_GESTURE_ACTIONS,
+    CONF_GESTURE_SEQUENCES,
     CONF_HA_LIGHT,
     CONF_HOLD_MATTER_LIGHTS,
     CONF_HOLD_Z2M_TOPICS,
@@ -29,6 +31,7 @@ from .const import (
     CONF_INPUT_ENTITIES,
     CONF_INPUT_TYPE,
     CONF_LIGHT,
+    CONF_LIGHT_ACTION_MAP,
     CONF_MATTER_HOLD_DIRECTIONS,
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
@@ -47,6 +50,7 @@ from .const import (
     INPUT_ZHA,
     MATTER_LEVEL,
     RODRET_DOUBLE_ACTIONS,
+    STANDARD_LIGHT_ACTIONS,
 )
 from .controller import multi_click_gesture
 from .entity_input import (
@@ -57,7 +61,17 @@ from .entity_input import (
     matter_gesture_name,
     matter_hold_direction,
 )
+from .gesture_sequence import GestureSequence, sequences_conflict
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
+from .saved_profiles import (
+    SavedProfiles,
+    async_default_options,
+    bind_profile,
+    button_keys,
+    gesture_keys,
+    model_key,
+    translate,
+)
 from .z2m_discovery import (
     DEFAULT_BASE_TOPIC,
     DiscoveryCatalog,
@@ -239,18 +253,22 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 if not errors:
                     await self.async_set_unique_id(f"zha:{device_id}")
                     self._abort_if_unique_id_configured()
+                    data = {
+                        CONF_INPUT_TYPE: INPUT_ZHA,
+                        CONF_DEVICE_ID: device_id,
+                        CONF_PROFILE: model,
+                        CONF_LIGHT: user_input.get(CONF_LIGHT),
+                        CONF_HA_LIGHT: user_input.get(CONF_HA_LIGHT),
+                        CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+                    }
                     return self.async_create_entry(
                         title=device.name_by_user
                         or device.name
                         or profiles[model].name,
-                        data={
-                            CONF_INPUT_TYPE: INPUT_ZHA,
-                            CONF_DEVICE_ID: device_id,
-                            CONF_PROFILE: model,
-                            CONF_LIGHT: user_input.get(CONF_LIGHT),
-                            CONF_HA_LIGHT: user_input.get(CONF_HA_LIGHT),
-                            CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
-                        },
+                        data=data,
+                        options=await async_default_options(
+                            self.hass, data, profiles[model]
+                        ),
                     )
 
         schema = _forms.Schema(
@@ -413,8 +431,15 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 and source.entities.keys() & data[CONF_INPUT_ENTITIES].keys()
             ):
                 return self.async_abort(reason="already_configured")
+        options = None
+        source = EntityInput.from_data(data)
+        if source is not None and source.kind == INPUT_MATTER:
+            options = await async_default_options(
+                self.hass, data, source.profile(self.hass)
+            )
         return self.async_create_entry(
             title=title,
+            options=options,
             data={
                 **data,
                 CONF_LIGHT: user_input.get(CONF_LIGHT),
@@ -555,14 +580,16 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         await self.async_set_unique_id(topic)
         self._abort_if_unique_id_configured()
+        data = {
+            **user_input,
+            CONF_TOPIC: topic,
+            CONF_PROFILE: model,
+            CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+        }
         return self.async_create_entry(
             title=f"{profile.name} · {topic}",
-            data={
-                **user_input,
-                CONF_TOPIC: topic,
-                CONF_PROFILE: model,
-                CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
-            },
+            data=data,
+            options=await async_default_options(self.hass, data, profile),
         )
 
     @staticmethod
@@ -581,6 +608,9 @@ class SuperControllerOptions(OptionsFlowWithReload):
     _discovered_targets: dict[str, str]
     _multi_click_binding: tuple[str, int, int | None] | None = None
     _original_multi_click: tuple[str, int] | None = None
+    _sequence_draft: GestureSequence
+    _original_sequence: str | None = None
+    _sequence_position: int | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -590,12 +620,429 @@ class SuperControllerOptions(OptionsFlowWithReload):
             "light_settings",
             "discover_light",
             "button_actions",
+            "controller_profile",
             "multi_click_actions",
             "multi_click",
         ]
         if self._matter_hold_buttons():
             menu_options.insert(3, "button_mapper")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    async def async_step_controller_profile(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit a controller's reusable action map."""
+        menu = ["profile_gesture", "gesture_sequences"]
+        data = self.config_entry.data
+        if data.get(CONF_INPUT_TYPE) == INPUT_MATTER:
+            menu.append("button_alias")
+        if (model := model_key(self.hass, data)) is not None:
+            menu.append("save_controller_profile")
+            if (await SavedProfiles.for_hass(self.hass).async_read(model)).get(
+                "profiles"
+            ):
+                menu.append("apply_controller_profile")
+        return self.async_show_menu(step_id="controller_profile", menu_options=menu)
+
+    async def async_step_profile_gesture(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select an input gesture for a standard light action."""
+        if user_input is not None:
+            self._gesture = user_input["gesture"]
+            return await self.async_step_profile_action()
+        choices = self._gesture_choices((await self._async_input_profile()).gestures)
+        return self.async_show_form(
+            step_id="profile_gesture",
+            data_schema=_forms.Schema(
+                {_forms.Required("gesture"): _topic_picker(choices)}
+            ),
+        )
+
+    async def async_step_profile_action(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Set, unset or disable the gesture's standard action."""
+        options = dict(self.config_entry.options)
+        actions = dict(options.get(CONF_LIGHT_ACTION_MAP, {}))
+        if user_input is not None:
+            action = user_input["action"]
+            if action == "default":
+                actions.pop(self._gesture, None)
+            else:
+                actions[self._gesture] = None if action == "disabled" else action
+            return self.async_create_entry(
+                title="", data={**options, CONF_LIGHT_ACTION_MAP: actions}
+            )
+        current = actions.get(self._gesture, "default")
+        return self.async_show_form(
+            step_id="profile_action",
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required(
+                        "action", default=current or "disabled"
+                    ): _topic_picker(
+                        {
+                            **STANDARD_LIGHT_ACTIONS,
+                            "default": "Use built-in action",
+                            "disabled": "Do nothing",
+                        }
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_button_alias(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a Matter button to label."""
+        source = EntityInput.from_data(self.config_entry.data)
+        if source is None or source.kind != INPUT_MATTER:
+            return await self.async_step_controller_profile()
+        if user_input is not None:
+            self._mapped_button = user_input["button"]
+            return await self.async_step_edit_button_alias()
+        return self.async_show_form(
+            step_id="button_alias",
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required("button"): _topic_picker(
+                        {
+                            button: self._matter_button_name(button)
+                            for button in source.entities
+                        }
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_edit_button_alias(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save a display alias without changing the button's gesture IDs."""
+        options = dict(self.config_entry.options)
+        aliases = dict(options.get(CONF_BUTTON_ALIASES, {}))
+        if user_input is not None:
+            if alias := user_input.get("alias", "").strip():
+                aliases[self._mapped_button] = alias
+            else:
+                aliases.pop(self._mapped_button, None)
+            return self.async_create_entry(
+                title="", data={**options, CONF_BUTTON_ALIASES: aliases}
+            )
+        return self.async_show_form(
+            step_id="edit_button_alias",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema({_forms.Optional("alias"): selector.TextSelector()}),
+                {"alias": aliases.get(self._mapped_button, "")},
+            ),
+        )
+
+    async def async_step_save_controller_profile(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save this remote's map as a named profile for this model."""
+        data = self.config_entry.data
+        model = model_key(self.hass, data)
+        if model is None:
+            return await self.async_step_controller_profile()
+        errors = {}
+        if user_input is not None:
+            profile = await self._async_input_profile()
+            portable = translate(
+                self.config_entry.options,
+                gesture_keys(self.hass, data, profile),
+                button_keys(self.hass, data),
+            )
+            if portable is None:
+                errors["base"] = "missing_profile_input"
+            elif not (name := user_input["name"].strip()):
+                errors["name"] = "empty_profile_name"
+            else:
+                await SavedProfiles.for_hass(self.hass).async_save(
+                    model, name, portable, default=user_input["model_default"]
+                )
+                return self.async_create_entry(
+                    title="", data=dict(self.config_entry.options)
+                )
+        return self.async_show_form(
+            step_id="save_controller_profile",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(
+                    {
+                        _forms.Required("name"): selector.TextSelector(),
+                        _forms.Required(
+                            "model_default", default=True
+                        ): selector.BooleanSelector(),
+                    }
+                ),
+                user_input,
+            ),
+            errors=errors,
+        )
+
+    async def async_step_apply_controller_profile(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Copy a saved map to this controller with its own light target."""
+        data = self.config_entry.data
+        model = model_key(self.hass, data)
+        if model is None:
+            return await self.async_step_controller_profile()
+        profile = await self._async_input_profile()
+        saved = await SavedProfiles.for_hass(self.hass).async_read(model)
+        available = {
+            name: options
+            for name, preset in saved.get("profiles", {}).items()
+            if (options := bind_profile(self.hass, data, profile, preset)) is not None
+        }
+        if (
+            user_input is not None
+            and (options := available.get(user_input["name"])) is not None
+        ):
+            return self.async_create_entry(
+                title="", data={**self.config_entry.options, **options}
+            )
+        return self.async_show_form(
+            step_id="apply_controller_profile",
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required("name"): _topic_picker(
+                        {name: name for name in available}
+                    ),
+                }
+            )
+            if available
+            else None,
+            errors={} if available else {"base": "missing_profile_input"},
+        )
+
+    async def async_step_gesture_sequences(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a timed sequence to add or edit."""
+        saved = self.config_entry.options.get(CONF_GESTURE_SEQUENCES, [])
+        if user_input is not None:
+            self._original_sequence = None
+            self._sequence_draft = {"name": "", "action": "off", "steps": []}
+            if user_input["sequence"] != "new":
+                sequence = saved[int(user_input["sequence"])]
+                self._original_sequence = sequence["name"]
+                self._sequence_draft = {**sequence, "steps": list(sequence["steps"])}
+                return await self.async_step_sequence_blocks()
+            return await self.async_step_sequence_details()
+        return self.async_show_form(
+            step_id="gesture_sequences",
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required("sequence", default="new"): _topic_picker(
+                        {
+                            "new": "Add a sequence",
+                            **{
+                                str(index): item["name"]
+                                for index, item in enumerate(saved)
+                            },
+                        }
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_sequence_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Name a sequence and choose the action for a complete match."""
+        if user_input is not None and (name := user_input["name"].strip()):
+            self._sequence_draft.update(name=name, action=user_input["action"])
+            return await self.async_step_sequence_blocks()
+        return self._show_sequence_details(
+            {"name": "empty_profile_name"} if user_input is not None else {}
+        )
+
+    def _show_sequence_details(self, errors: dict[str, str]) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="sequence_details",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(
+                    {
+                        _forms.Required("name"): selector.TextSelector(),
+                        _forms.Required("action"): _topic_picker(
+                            STANDARD_LIGHT_ACTIONS
+                        ),
+                    }
+                ),
+                self._sequence_draft,
+            ),
+            errors=errors,
+        )
+
+    async def async_step_sequence_blocks(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the ordered draft and its available editing operations."""
+        steps = self._sequence_draft["steps"]
+        gestures = self._gesture_choices((await self._async_input_profile()).gestures)
+        lines = []
+        for index, step in enumerate(steps, start=1):
+            label = gestures.get(step["gesture"], step["gesture"])
+            timing = f" · wait {step['wait_ms']} ms, then within {step['within_ms']} ms"
+            lines.append(f"{index}. {label}{timing if index > 1 else ''}")
+        menu = ["add_sequence_block", "sequence_details"]
+        if steps:
+            menu.append("choose_sequence_block")
+        if len(steps) >= 2:
+            menu.append("save_gesture_sequence")
+        if self._original_sequence is not None:
+            menu.append("remove_gesture_sequence")
+        return self.async_show_menu(
+            step_id="sequence_blocks",
+            description_placeholders={
+                "name": self._sequence_draft["name"],
+                "blocks": "\n".join(lines) or "Add at least two gesture blocks.",
+            },
+            menu_options=menu,
+        )
+
+    async def async_step_add_sequence_block(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Append a block to the sequence draft."""
+        self._sequence_position = None
+        return await self.async_step_edit_sequence_block()
+
+    async def async_step_choose_sequence_block(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a block to edit, move or remove."""
+        if user_input is not None:
+            self._sequence_position = int(user_input["position"])
+            return await self.async_step_edit_sequence_block()
+        gestures = self._gesture_choices((await self._async_input_profile()).gestures)
+        return self.async_show_form(
+            step_id="choose_sequence_block",
+            data_schema=_forms.Schema(
+                {
+                    _forms.Required("position"): _topic_picker(
+                        {
+                            str(
+                                index
+                            ): f"{index + 1}. {gestures.get(step['gesture'], step['gesture'])}"
+                            for index, step in enumerate(self._sequence_draft["steps"])
+                        }
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_edit_sequence_block(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit one gesture and its timing relative to the preceding block."""
+        steps = self._sequence_draft["steps"]
+        index = self._sequence_position
+        if user_input is not None:
+            if index is not None:
+                steps.pop(index)
+            if not user_input.get("remove"):
+                position = int(user_input.get("position", len(steps)))
+                steps.insert(
+                    position,
+                    {
+                        "gesture": user_input["gesture"],
+                        "wait_ms": int(user_input.get("wait_ms", 0)),
+                        "within_ms": int(
+                            user_input.get("within_ms", DEFAULT_MULTI_CLICK_WINDOW)
+                        ),
+                    },
+                )
+            return await self.async_step_sequence_blocks()
+
+        fields = {
+            _forms.Required("gesture"): _topic_picker(
+                self._gesture_choices((await self._async_input_profile()).gestures)
+            ),
+        }
+        if steps:
+            fields.update(
+                {
+                    _forms.Required("wait_ms", default=0): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=60000,
+                            step=1,
+                            mode="box",
+                            unit_of_measurement="ms",
+                        )
+                    ),
+                    _forms.Required(
+                        "within_ms", default=DEFAULT_MULTI_CLICK_WINDOW
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=1,
+                            max=60000,
+                            step=1,
+                            mode="box",
+                            unit_of_measurement="ms",
+                        )
+                    ),
+                }
+            )
+        suggested = dict(steps[index]) if index is not None else {}
+        if index is not None:
+            fields.update(
+                {
+                    _forms.Required("position", default=str(index)): _topic_picker(
+                        {
+                            str(position): str(position + 1)
+                            for position in range(len(steps))
+                        }
+                    ),
+                    _forms.Required(
+                        "remove", default=False
+                    ): selector.BooleanSelector(),
+                }
+            )
+        return self.async_show_form(
+            step_id="edit_sequence_block",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(fields), suggested
+            ),
+        )
+
+    async def async_step_save_gesture_sequence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reject ambiguous prefixes and save a complete sequence."""
+        options = self.config_entry.options
+        saved = [
+            item
+            for item in options.get(CONF_GESTURE_SEQUENCES, [])
+            if item["name"] != self._original_sequence
+        ]
+        draft = self._sequence_draft
+        if len(draft["steps"]) < 2:
+            return await self.async_step_sequence_blocks()
+        if any(item["name"] == draft["name"] for item in saved):
+            return self._show_sequence_details({"name": "duplicate_sequence_name"})
+        if any(sequences_conflict(draft, item) for item in saved):
+            return self._show_sequence_details({"base": "overlapping_sequence"})
+        return self.async_create_entry(
+            title="", data={**options, CONF_GESTURE_SEQUENCES: [*saved, draft]}
+        )
+
+    async def async_step_remove_gesture_sequence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove the selected sequence."""
+        options = self.config_entry.options
+        saved = [
+            item
+            for item in options.get(CONF_GESTURE_SEQUENCES, [])
+            if item["name"] != self._original_sequence
+        ]
+        return self.async_create_entry(
+            title="", data={**options, CONF_GESTURE_SEQUENCES: saved}
+        )
 
     def _matter_hold_buttons(self) -> list[str]:
         source = EntityInput.from_data(self.config_entry.data)
@@ -1062,6 +1509,10 @@ class SuperControllerOptions(OptionsFlowWithReload):
         )
 
     def _matter_button_name(self, entity_id: str) -> str:
+        if alias := self.config_entry.options.get(CONF_BUTTON_ALIASES, {}).get(
+            entity_id
+        ):
+            return alias
         entry = er.async_get(self.hass).async_get(entity_id)
         state = self.hass.states.get(entity_id)
         name = (entry.name or entry.original_name if entry else None) or (
@@ -1077,12 +1528,19 @@ class SuperControllerOptions(OptionsFlowWithReload):
             return {gesture: gesture for gesture in gestures}
 
         choices = {}
+        entities = self.config_entry.data.get(CONF_INPUT_ENTITIES, {})
+        aliases = self.config_entry.options.get(CONF_BUTTON_ALIASES, {})
+        single_alias = aliases.get(next(iter(entities))) if len(entities) == 1 else None
         for gesture in gestures:
             entity_id, separator, event_type = gesture.partition(":")
             choices[gesture] = (
                 f"{self._matter_button_name(entity_id)} · {matter_gesture_name(event_type)}"
                 if separator
-                else matter_gesture_name(gesture)
+                else (
+                    f"{single_alias} · {matter_gesture_name(gesture)}"
+                    if single_alias
+                    else matter_gesture_name(gesture)
+                )
             )
         return choices
 

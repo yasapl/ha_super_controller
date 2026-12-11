@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.1.2 · 2026-12-11
+
+### Gesture sequences
+
+- Combine presses and holds across buttons into a single sequence.
+- Set a minimum wait and a time window for each step. The same gestures can trigger different actions at different timings.
+- Run the assigned light action only when the full sequence matches.
+
+### Controller profiles
+
+- Map gestures to standard light actions and give Matter buttons optional display names.
+- Save mappings and sequences as a profile for other remotes of the same model. Each remote keeps its own light target.
+
 ## v0.1.1 · 2026-12-11
 
 ### Matter remotes

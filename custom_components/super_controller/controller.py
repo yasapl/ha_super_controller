@@ -23,6 +23,7 @@ from homeassistant.helpers.script import SCRIPT_MODE_RESTART, Script
 
 from .const import DOMAIN, EVENT_ACTION, INPUT_ZHA, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
 from .entity_input import EntityInput
+from .gesture_sequence import GestureSequence, GestureSequenceMatcher
 from .profiles import DEFAULT_PROFILE, ControllerProfile
 from .zha_input import ZHA_EVENT, zha_gesture
 from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, async_publish_light
@@ -368,6 +369,8 @@ class RemoteController:
         source: EntityInput | None = None,
         zha_device_id: str | None = None,
         multi_click_actions: dict[str, dict[str, int | None]] | None = None,
+        light_action_map: dict[str, str | None] | None = None,
+        gesture_sequences: list[GestureSequence] | None = None,
     ) -> None:
         self.hass = hass
         self.entry_id = entry_id
@@ -376,6 +379,10 @@ class RemoteController:
         self.zha_device_id = zha_device_id
         self.model = model
         self.profile = profile
+        self._light_action_map = light_action_map or {}
+        self._sequence_matcher = (
+            GestureSequenceMatcher(gesture_sequences) if gesture_sequences else None
+        )
         self.target = target
         self.hold_targets = hold_targets
         self._stop_targets = tuple(
@@ -492,7 +499,25 @@ class RemoteController:
         if gesture not in self.profile.gestures:
             return
 
-        self._fire_action(gesture, self.profile.actions_for(gesture), payload)
+        actions = self._actions_for(gesture)
+        self._fire_action(gesture, actions, payload)
+        if self._sequence_matcher is not None:
+            consumed, matched = self._sequence_matcher.advance(
+                gesture, int(self.hass.loop.time() * 1000)
+            )
+            if consumed:
+                # A sequence must never swallow the stop for an active hold.
+                if self._is_release(gesture, actions):
+                    await self._async_stop_owned_holds()
+                if matched is not None and not self.closed:
+                    self._fire_action(
+                        f"sequence:{matched['name']}",
+                        {"Light": matched["action"]},
+                        payload,
+                    )
+                    if self.target is not None:
+                        await self.target.async_handle(self, matched["action"], payload)
+                return
         if gesture in self._multi_click_windows:
             dispatch = self._collect_click(gesture, payload)
         elif self._legacy_double_press:
@@ -506,12 +531,9 @@ class RemoteController:
         if self.closed:
             return
 
-        actions = self.profile.actions_for(gesture)
+        actions = self._actions_for(gesture)
         action = self._light_action(gesture, actions, self.target)
-        is_release = action == "release" or (
-            bool(self.hold_targets)
-            and "release" in (actions.get("Light"), actions.get("Zigbee2MQTT Light"))
-        )
+        is_release = self._is_release(gesture, actions)
         if is_release:
             # Release must stop movement even if the gesture is overridden.
             await self._async_stop_owned_holds()
@@ -526,7 +548,9 @@ class RemoteController:
                 )
             return
 
-        if is_release:
+        if is_release and (
+            gesture not in self._light_action_map or action in (None, "release")
+        ):
             return
 
         holds = [
@@ -540,10 +564,36 @@ class RemoteController:
         elif self.target is not None and action is not None:
             await self.target.async_handle(self, action, payload)
 
+    def _actions_for(self, gesture: str) -> dict[str, str]:
+        actions = self.profile.actions_for(gesture)
+        if gesture in self._light_action_map:
+            actions.pop("Light", None)
+            actions.pop("Zigbee2MQTT Light", None)
+            if (action := self._light_action_map[gesture]) is not None:
+                actions["Light"] = action
+        return actions
+
+    def _is_release(self, gesture: str, actions: dict[str, str]) -> bool:
+        action = self._light_action(gesture, actions, self.target)
+        if gesture not in self._light_action_map:
+            return action == "release" or (
+                bool(self.hold_targets)
+                and "release"
+                in (actions.get("Light"), actions.get("Zigbee2MQTT Light"))
+            )
+        original = self.profile.actions_for(gesture)
+        return "release" in (
+            action,
+            original.get("Light"),
+            original.get("Zigbee2MQTT Light"),
+        )
+
     def _light_action(
         self, gesture: str, actions: dict[str, str], target: LightTarget | None
     ) -> str | None:
         # This remote publishes discrete step events on short presses.
+        if gesture in self._light_action_map:
+            return actions.get("Light")
         if self.model == "AdeoHRC99CZC045" and gesture in (
             "brightness_step_up",
             "brightness_step_down",

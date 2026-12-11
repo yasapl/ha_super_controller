@@ -81,6 +81,11 @@ while a configured longer count is still possible. If the count matches no
 action, the clicks run individually. Gestures reported by the remote, such
 as its own triple-click, stay available in **Button actions**.
 
+For sequences that combine different buttons, holds or timing windows, use
+**Configure → Controller profile → Gesture sequences**. The same profile can
+store light action mappings and be reused with another remote of the same
+model. See the [controller profile guide](docs/controllers.md#custom-controller-profiles).
+
 ## Assign actions to a gesture
 
 A controller with a default light target uses its profile mappings as soon as
@@ -118,6 +123,9 @@ controller's `model`, MQTT `topic`, config `entry_id`, raw `action`,
 `device_id`, `input_type: zha`, and the original ZHA event data as `payload`. Use `payload.action` for the
 raw event or state value when several Matter buttons are configured. This
 automation triggers on the `toggle` gesture from a Zigbee2MQTT remote.
+
+A matched gesture sequence also emits `super_controller_action` with
+`action: sequence:<sequence name>` and the final gesture's payload.
 
 ```yaml
 triggers:

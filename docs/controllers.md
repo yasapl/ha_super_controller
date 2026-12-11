@@ -61,6 +61,47 @@ Super Controller includes 48 Zigbee2MQTT profiles from ControllerX. In
 profile is not recognized automatically, use the model or profile ID below
 to select a compatible configuration.
 
+## Custom controller profiles
+
+Open **Configure → Controller profile** to map a reported gesture to an action
+such as **Turn on**, **Turn off**, **Brightness step up**, or **Brighten
+continuously**. These actions use the remote's default light target. Custom
+actions under **Button actions** still take precedence for individual
+gestures. For Matter, **Name a button** adds an optional label such as
+“Big red middle button” for use in gesture pickers.
+
+Under **Gesture sequences**, add a sequence with two or more gesture blocks.
+Choose an action and arrange the blocks in order. **Wait at least** sets the
+minimum time after the preceding gesture. **Within** sets the time allowed
+after that wait. With both set to 350 ms, the next gesture matches from 350 ms
+up to, but excluding, 700 ms. You can use different actions for the same
+gestures with disjoint timing windows. The first gesture starts the sequence
+immediately.
+
+For example, set **Turn off** as the action for these blocks:
+
+| Block | Gesture | Wait at least | Within |
+| --- | --- | --- | --- |
+| 1 | Button 1 → Single press | | |
+| 2 | Button 1 → Single press | 0 ms | 350 ms |
+| 3 | Button 2 → Hold | 350 ms | 600 ms |
+
+A sequence runs its action only after a complete match. Gestures that start
+or advance a sequence are used by that sequence and do not also run their
+individual mappings. Other gestures can still run their individual actions.
+Releasing an active brightness hold still stops movement. If a sequence
+expires, none of its consumed gestures are replayed. A hold is timed from
+when the remote reports it.
+
+On Matter, ZHA and Zigbee2MQTT controller entries with a model, use **Save as
+profile** to store the map and all sequences for later use. Choose **Use by
+default for new remotes of this model** to apply it automatically during
+setup, then select the new remote's light as usual. **Apply saved profile**
+copies the map to an existing controller. Saving an updated profile affects
+future applications. To update another controller already using the map,
+apply the saved profile again. Home Assistant entity inputs can edit their
+own gesture maps and sequences.
+
 ## Supported profiles
 
 The [bundled catalog](../custom_components/super_controller/controllerx_profiles.json)

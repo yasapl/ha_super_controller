@@ -33,3 +33,19 @@ CONF_MATTER_HOLD_DIRECTIONS = "matter_hold_directions"
 INPUT_MATTER = "matter"
 INPUT_ENTITY = "entity"
 INPUT_ZHA = "zha"
+
+CONF_LIGHT_ACTION_MAP = "light_action_map"
+CONF_GESTURE_SEQUENCES = "gesture_sequences"
+CONF_BUTTON_ALIASES = "button_aliases"
+
+STANDARD_LIGHT_ACTIONS = {
+    "on": "Turn on",
+    "off": "Turn off",
+    "toggle": "Toggle",
+    "click_brightness_up": "Brightness step up",
+    "click_brightness_down": "Brightness step down",
+    "hold_brightness_up": "Brighten continuously",
+    "hold_brightness_down": "Dim continuously",
+    "hold_brightness_toggle": "Alternate hold direction",
+    "release": "Stop brightness change",
+}

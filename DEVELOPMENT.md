@@ -125,6 +125,8 @@ gestures resolve a pending single without waiting out that window. Existing
 | [`config_flow.py`](custom_components/super_controller/config_flow.py) | Set up controllers by discovery or manual topic, select targets, edit gestures, and reload after options change. |
 | [`z2m_discovery.py`](custom_components/super_controller/z2m_discovery.py) | Read the bridge catalogs and build the remote and target pickers. |
 | [`profiles.py`](custom_components/super_controller/profiles.py) | Load the pinned ControllerX catalog and resolve profile gestures. |
+| [`saved_profiles.py`](custom_components/super_controller/saved_profiles.py) | Store model profiles in Home Assistant and bind Matter gesture keys to the current remote. |
+| [`gesture_sequence.py`](custom_components/super_controller/gesture_sequence.py) | Match ordered gesture blocks against the controller's monotonic clock and reject ambiguous timing windows. |
 | [`action_sequence.py`](custom_components/super_controller/action_sequence.py) | Validate Home Assistant action sequences while keeping stored options JSON-serializable. |
 | [`controller.py`](custom_components/super_controller/controller.py) | Subscribe to inputs, route gestures, serialize commands per light, and track the active hold and timeout. |
 | [`entity_input.py`](custom_components/super_controller/entity_input.py) | Resolve Matter and Home Assistant entity gestures and default mappings. |
@@ -132,6 +134,19 @@ gestures resolve a pending single without waiting out that window. Existing
 | [`manifest.json`](custom_components/super_controller/manifest.json) and [`hacs.json`](hacs.json) | Home Assistant integration metadata and Marketplace packaging metadata. |
 
 ## Runtime behaviour
+
+Each remote gets its own sequence matcher. A timing window includes its
+minimum wait and excludes its deadline. Matching consumes the participating
+gestures before ordinary dispatch. It does not schedule an expiry action.
+Release handling still stops any active hold owned by the controller.
+
+Saved profiles use Home Assistant storage under
+`super_controller.controller_profiles`. Matter profiles derive portable
+button keys from the endpoint and entity description suffix of the Matter
+registry unique ID. Config flows translate a profile to local gesture IDs
+when applying it. If a required input is absent, skip that profile rather
+than applying a partial map. This leaves the controller's light target and
+its custom Home Assistant actions independent of the model defaults.
 
 The MQTT client subscribes to the Zigbee2MQTT **device topic**, such as
 `zigbee2mqtt/Kitchen RODRET`. Expect a JSON object with an `action` field.
@@ -259,6 +274,9 @@ API paths when changing the forms.
    Select the target for the transport you are testing.
 
 ## Verify a change
+
+Run `python -m unittest discover -s tests` in the Home Assistant development
+environment to check gesture sequence timing and profile rebinding.
 
 Run `git diff --check` and compile the component with the Python version used
 by the target Home Assistant instance.

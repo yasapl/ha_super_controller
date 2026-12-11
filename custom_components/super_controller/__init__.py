@@ -14,11 +14,13 @@ from homeassistant.helpers.typing import ConfigType
 from .action_sequence import async_validate_sequence
 from .const import (
     CONF_GESTURE_ACTIONS,
+    CONF_GESTURE_SEQUENCES,
     CONF_HA_LIGHT,
     CONF_HOLD_MATTER_LIGHTS,
     CONF_HOLD_Z2M_TOPICS,
     CONF_INPUT_TYPE,
     CONF_LIGHT,
+    CONF_LIGHT_ACTION_MAP,
     CONF_MATTER_HOLD_DIRECTIONS,
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
@@ -137,6 +139,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
         source=source,
         zha_device_id=zha_device_id,
         multi_click_actions=entry.options.get(CONF_MULTI_CLICK_ACTIONS),
+        light_action_map=entry.options.get(CONF_LIGHT_ACTION_MAP),
+        gesture_sequences=entry.options.get(CONF_GESTURE_SEQUENCES),
     )
     try:
         await remote.async_subscribe(mqtt)
