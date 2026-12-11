@@ -16,8 +16,8 @@ repository is the original prototype and serves as historical reference.
 ## Entity inputs
 
 `entity_input.py` models Home Assistant entity sources and builds their gesture
-profiles. Matter inputs use Home Assistant's Matter `event` entities for
-Generic Switch endpoints. Generic entity inputs read `event_type` from event
+profiles. Matter setup selects a device and collects its enabled Matter `event`
+entities. These represent Generic Switch endpoints. Generic entity inputs read `event_type` from event
 entities or watch a selected state or attribute. Event entities use the entity
 state timestamp to distinguish repeated event types. Entity subscriptions are
 removed on unload, and state updates go through the same gesture dispatcher as
@@ -226,8 +226,12 @@ the light on and short of either movement limit.
 Zigbee2MQTT entries use the exact MQTT topic as their unique ID and store it as
 `topic`. Entity entries instead store `input_type`, `input_entities` (entity IDs
 and their gesture lists), and `input_attribute`. Their unique IDs include
-the sorted entity IDs and optional attribute. All entries store initial target
-fields. Options override the target and can set
+the sorted entity IDs and optional attribute for entity-based inputs. New Matter
+device entries use the registry device ID as the source identifier and store its
+button entity IDs and gestures for dispatch. Matter button hold overrides are
+stored per source entity in `matter_hold_directions`. The built-in BILRESA
+dual-button profile resolves Button (1) and Button (2) from the Home Assistant
+Matter event registry's endpoint IDs. All entries store initial target fields. Options override the target and can set
 `rate` (1–254, default 50, in brightness levels per second
 or mireds per second for Zigbee2MQTT colour-temperature movement), and
 `max_hold` (1–60 seconds, default 10). Changing the topic currently requires setting up

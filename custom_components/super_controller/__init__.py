@@ -19,6 +19,7 @@ from .const import (
     CONF_HOLD_Z2M_TOPICS,
     CONF_INPUT_TYPE,
     CONF_LIGHT,
+    CONF_MATTER_HOLD_DIRECTIONS,
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
     CONF_MULTI_CLICK_WINDOW,
@@ -74,7 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperControllerEntry) ->
 
     if source is not None:
         model = source.kind
-        profile = source.profile()
+        profile = source.profile(hass, entry.options.get(CONF_MATTER_HOLD_DIRECTIONS))
     else:
         model = entry.data.get(CONF_PROFILE, DEFAULT_PROFILE)
         profiles = await hass.async_add_executor_job(

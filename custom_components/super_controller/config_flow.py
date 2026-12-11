@@ -29,6 +29,7 @@ from .const import (
     CONF_INPUT_ENTITIES,
     CONF_INPUT_TYPE,
     CONF_LIGHT,
+    CONF_MATTER_HOLD_DIRECTIONS,
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
     CONF_MULTI_CLICK_WINDOW,
@@ -48,7 +49,14 @@ from .const import (
     RODRET_DOUBLE_ACTIONS,
 )
 from .controller import multi_click_gesture
-from .entity_input import EntityInput, entity_gestures
+from .entity_input import (
+    MATTER_DIRECTIONS,
+    MATTER_HOLD_GESTURES,
+    EntityInput,
+    entity_gestures,
+    matter_gesture_name,
+    matter_hold_direction,
+)
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
 from .z2m_discovery import (
     DEFAULT_BASE_TOPIC,
@@ -268,38 +276,79 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_matter(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Select one or more Matter button event entities."""
-        return await self._async_entity_form(INPUT_MATTER, user_input)
+        """Select a Matter device and collect its enabled event entities."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            user_input = _z2m_target_input(user_input)
+            device_id = user_input[CONF_DEVICE_ID]
+            device = dr.async_get(self.hass).async_get(device_id)
+            errors = _target_errors(user_input, None)
+            registry = er.async_get(self.hass)
+            entities = {
+                entry.entity_id: gestures
+                for entry in er.async_entries_for_device(registry, device_id)
+                if entry.platform == INPUT_MATTER
+                and entry.domain == "event"
+                and (
+                    gestures := entity_gestures(
+                        entry.entity_id,
+                        self.hass.states.get(entry.entity_id),
+                        None,
+                        capabilities=entry.capabilities,
+                    )
+                )
+            }
+            if device is None or not entities:
+                errors[CONF_DEVICE_ID] = "invalid_matter_source"
+            elif not errors:
+                return await self._async_save_entity_controller(
+                    f"matter:{device_id}",
+                    device.name_by_user or device.name or "Matter controller",
+                    {
+                        CONF_INPUT_TYPE: INPUT_MATTER,
+                        CONF_DEVICE_ID: device_id,
+                        CONF_INPUT_ENTITIES: dict(sorted(entities.items())),
+                    },
+                    user_input,
+                )
+
+        fields = {
+            _forms.Required(CONF_DEVICE_ID): selector.DeviceSelector(
+                selector.DeviceSelectorConfig(
+                    filter={"integration": INPUT_MATTER},
+                    entity={"domain": "event", "integration": INPUT_MATTER},
+                )
+            ),
+            _forms.Optional(CONF_LIGHT): _matter_light,
+            _forms.Optional(CONF_HA_LIGHT): _ha_light,
+            _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
+        }
+        return _show_z2m_target_form(
+            self,
+            step_id="matter",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(fields), user_input
+            ),
+            errors=errors,
+        )
 
     async def async_step_entity(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Select an entity and the states, attribute values, or events to map."""
-        return await self._async_entity_form(INPUT_ENTITY, user_input)
-
-    async def _async_entity_form(
-        self, kind: str, user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
-        matter = kind == INPUT_MATTER
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = _z2m_target_input(user_input)
-            selection = user_input["source_entity"]
-            entity_ids = sorted(set(selection)) if matter else [selection]
+            entity_id = user_input["source_entity"]
             attribute = (user_input.get(CONF_INPUT_ATTRIBUTE) or "").strip() or None
-            registry = er.async_get(self.hass)
-            states = {
-                entity_id: self.hass.states.get(entity_id) for entity_id in entity_ids
-            }
-            entities = {
-                entity_id: entity_gestures(entity_id, state, attribute)
-                for entity_id, state in states.items()
-            }
-            if not matter and not selection.startswith("event."):
+            state = self.hass.states.get(entity_id)
+            is_event = entity_id.startswith("event.")
+            gestures = entity_gestures(entity_id, state, attribute)
+            if not is_event:
                 custom = (user_input.get("input_gestures") or "").splitlines()
-                entities[selection] = list(
+                gestures = list(
                     dict.fromkeys(
-                        entities[selection]
+                        gestures
                         + [
                             name
                             for line in custom
@@ -309,78 +358,69 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 )
             errors = _target_errors(user_input, None)
-            for entity_id, state in states.items():
-                registered = registry.async_get(entity_id)
-                if matter and (
-                    not entity_id.startswith("event.")
-                    or registered is None
-                    or registered.platform != "matter"
-                ):
-                    errors["source_entity"] = "invalid_matter_source"
-                elif state is None and registered is None:
-                    errors["source_entity"] = "invalid_source"
-            if matter and not entities:
-                errors["source_entity"] = "invalid_matter_source"
-            if not matter and attribute and selection.startswith("event."):
+            if state is None and er.async_get(self.hass).async_get(entity_id) is None:
+                errors["source_entity"] = "invalid_source"
+            if attribute and is_event:
                 errors[CONF_INPUT_ATTRIBUTE] = "event_attribute"
-            if not errors and any(not gestures for gestures in entities.values()):
-                field = (
-                    "source_entity"
-                    if matter or selection.startswith("event.")
-                    else "input_gestures"
+            if not errors and not gestures:
+                errors["source_entity" if is_event else "input_gestures"] = (
+                    "no_gestures"
                 )
-                errors[field] = "no_gestures"
             if not errors:
-                source_key = "|".join(entity_ids)
-                await self.async_set_unique_id(f"entity:{source_key}:{attribute or ''}")
-                self._abort_if_unique_id_configured()
-                for entry in self._async_current_entries():
-                    if (
-                        (source := EntityInput.from_data(entry.data)) is not None
-                        and source.attribute == attribute
-                        and source.entities.keys() & entities.keys()
-                    ):
-                        return self.async_abort(reason="already_configured")
-                return self.async_create_entry(
-                    title=states[entity_ids[0]].name
-                    if len(entity_ids) == 1 and states[entity_ids[0]] is not None
-                    else source_key,
-                    data={
-                        CONF_INPUT_TYPE: kind,
-                        CONF_INPUT_ENTITIES: entities,
+                return await self._async_save_entity_controller(
+                    f"entity:{entity_id}:{attribute or ''}",
+                    state.name if state is not None else entity_id,
+                    {
+                        CONF_INPUT_TYPE: INPUT_ENTITY,
+                        CONF_INPUT_ENTITIES: {entity_id: gestures},
                         CONF_INPUT_ATTRIBUTE: attribute,
-                        CONF_LIGHT: user_input.get(CONF_LIGHT),
-                        CONF_HA_LIGHT: user_input.get(CONF_HA_LIGHT),
-                        CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
                     },
+                    user_input,
                 )
 
         fields = {
-            _forms.Required("source_entity"): (
-                selector.EntitySelector(
-                    selector.EntitySelectorConfig(
-                        domain="event", integration="matter", multiple=True
-                    )
-                )
-                if matter
-                else selector.EntitySelector()
-            ),
+            _forms.Required("source_entity"): selector.EntitySelector(),
             _forms.Optional(CONF_LIGHT): _matter_light,
             _forms.Optional(CONF_HA_LIGHT): _ha_light,
             _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
-        }
-        if not matter:
-            fields[_forms.Optional(CONF_INPUT_ATTRIBUTE)] = selector.TextSelector()
-            fields[_forms.Optional("input_gestures")] = selector.TextSelector(
+            _forms.Optional(CONF_INPUT_ATTRIBUTE): selector.TextSelector(),
+            _forms.Optional("input_gestures"): selector.TextSelector(
                 selector.TextSelectorConfig(multiline=True)
-            )
+            ),
+        }
         return _show_z2m_target_form(
             self,
-            step_id=kind,
+            step_id="entity",
             data_schema=self.add_suggested_values_to_schema(
                 _forms.Schema(fields), user_input
             ),
             errors=errors,
+        )
+
+    async def _async_save_entity_controller(
+        self,
+        unique_id: str,
+        title: str,
+        data: dict[str, Any],
+        user_input: dict[str, Any],
+    ) -> ConfigFlowResult:
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured()
+        for entry in self._async_current_entries():
+            if (
+                (source := EntityInput.from_data(entry.data)) is not None
+                and source.attribute == data.get(CONF_INPUT_ATTRIBUTE)
+                and source.entities.keys() & data[CONF_INPUT_ENTITIES].keys()
+            ):
+                return self.async_abort(reason="already_configured")
+        return self.async_create_entry(
+            title=title,
+            data={
+                **data,
+                CONF_LIGHT: user_input.get(CONF_LIGHT),
+                CONF_HA_LIGHT: user_input.get(CONF_HA_LIGHT),
+                CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
+            },
         )
 
     async def async_step_discover(
@@ -536,6 +576,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
     """Edit the target settings or one gesture override."""
 
     _gesture: str
+    _mapped_button: str
     _draft_actions: list[dict[str, Any]]
     _discovered_targets: dict[str, str]
     _multi_click_binding: tuple[str, int, int | None] | None = None
@@ -552,7 +593,72 @@ class SuperControllerOptions(OptionsFlowWithReload):
             "multi_click_actions",
             "multi_click",
         ]
+        if self._matter_hold_buttons():
+            menu_options.insert(3, "button_mapper")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    def _matter_hold_buttons(self) -> list[str]:
+        source = EntityInput.from_data(self.config_entry.data)
+        if source is None or source.kind != INPUT_MATTER:
+            return []
+        return [
+            entity_id
+            for entity_id, gestures in source.entities.items()
+            if MATTER_HOLD_GESTURES.intersection(gestures)
+        ]
+
+    async def async_step_button_mapper(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a Matter button to configure its default hold."""
+        if user_input is not None:
+            self._mapped_button = user_input["button"]
+            return await self.async_step_button_hold_direction()
+
+        overrides = self.config_entry.options.get(CONF_MATTER_HOLD_DIRECTIONS, {})
+        choices = {}
+        for button in self._matter_hold_buttons():
+            direction = overrides.get(button) or matter_hold_direction(
+                self.hass, button
+            )
+            name = self._matter_button_name(button)
+            choices[button] = f"{name} · {MATTER_DIRECTIONS[direction]}"
+        return self.async_show_form(
+            step_id="button_mapper",
+            data_schema=_forms.Schema(
+                {_forms.Required("button"): _topic_picker(choices)}
+            ),
+        )
+
+    async def async_step_button_hold_direction(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save the mapped brightness direction for the selected button."""
+        options = dict(self.config_entry.options)
+        overrides = dict(options.get(CONF_MATTER_HOLD_DIRECTIONS, {}))
+        button = self._mapped_button
+        if user_input is not None:
+            selected = user_input["direction"]
+            if selected == "default":
+                overrides.pop(button, None)
+            else:
+                overrides[button] = selected
+            if overrides:
+                options[CONF_MATTER_HOLD_DIRECTIONS] = overrides
+            else:
+                options.pop(CONF_MATTER_HOLD_DIRECTIONS, None)
+            return self.async_create_entry(title="", data=options)
+
+        default = MATTER_DIRECTIONS[matter_hold_direction(self.hass, button)]
+        choices = {"default": f"Use device default ({default})", **MATTER_DIRECTIONS}
+        return self.async_show_form(
+            step_id="button_hold_direction",
+            description_placeholders={"button": self._matter_button_name(button)},
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema({_forms.Required("direction"): _topic_picker(choices)}),
+                {"direction": overrides.get(button, "default")},
+            ),
+        )
 
     def _has_legacy_double_press(self) -> bool:
         data = self.config_entry.data
@@ -635,8 +741,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Set the number of taps and maximum interval for one action."""
         profile = await self._async_input_profile()
         gestures = {
-            gesture
-            for gesture in profile.gestures
+            gesture: label
+            for gesture, label in self._gesture_choices(profile.gestures).items()
             if not any(
                 action == "release" or action.startswith("hold_")
                 for action in profile.actions_for(gesture).values()
@@ -690,9 +796,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
             data_schema=self.add_suggested_values_to_schema(
                 _forms.Schema(
                     {
-                        _forms.Required("gesture"): _topic_picker(
-                            {gesture: gesture for gesture in gestures}
-                        ),
+                        _forms.Required("gesture"): _topic_picker(gestures),
                         _forms.Required(
                             "click_count", default=3
                         ): selector.NumberSelector(
@@ -923,9 +1027,11 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose the gesture to customize."""
-        gestures = set((await self._async_input_profile()).gestures)
+        gestures = self._gesture_choices((await self._async_input_profile()).gestures)
         if self._has_legacy_double_press():
-            gestures.update(RODRET_DOUBLE_ACTIONS.values())
+            gestures.update(
+                {gesture: gesture for gesture in RODRET_DOUBLE_ACTIONS.values()}
+            )
         if user_input is not None:
             self._gesture = user_input["gesture"]
             return await self.async_step_action_mode()
@@ -941,9 +1047,9 @@ class SuperControllerOptions(OptionsFlowWithReload):
                                 selector.SelectOptionDict(
                                     value=gesture,
                                     label=(
-                                        f"{gesture} *"
+                                        f"{gestures[gesture]} *"
                                         if gesture in overrides
-                                        else gesture
+                                        else gestures[gesture]
                                     ),
                                 )
                                 for gesture in sorted(gestures)
@@ -955,10 +1061,37 @@ class SuperControllerOptions(OptionsFlowWithReload):
             ),
         )
 
+    def _matter_button_name(self, entity_id: str) -> str:
+        entry = er.async_get(self.hass).async_get(entity_id)
+        state = self.hass.states.get(entity_id)
+        name = (entry.name or entry.original_name if entry else None) or (
+            state.name if state is not None else entity_id
+        )
+        device_id = self.config_entry.data.get(CONF_DEVICE_ID)
+        device = dr.async_get(self.hass).async_get(device_id) if device_id else None
+        device_name = (device.name_by_user or device.name) if device else None
+        return name.removeprefix(f"{device_name} ") if device_name else name
+
+    def _gesture_choices(self, gestures: frozenset[str]) -> dict[str, str]:
+        if self.config_entry.data.get(CONF_INPUT_TYPE) != INPUT_MATTER:
+            return {gesture: gesture for gesture in gestures}
+
+        choices = {}
+        for gesture in gestures:
+            entity_id, separator, event_type = gesture.partition(":")
+            choices[gesture] = (
+                f"{self._matter_button_name(entity_id)} · {matter_gesture_name(event_type)}"
+                if separator
+                else matter_gesture_name(gesture)
+            )
+        return choices
+
     async def _async_input_profile(self) -> ControllerProfile:
         data = self.config_entry.data
         if (source := EntityInput.from_data(data)) is not None:
-            return source.profile()
+            return source.profile(
+                self.hass, self.config_entry.options.get(CONF_MATTER_HOLD_DIRECTIONS)
+            )
         integration = INPUT_ZHA if data.get(CONF_INPUT_TYPE) == INPUT_ZHA else "z2m"
         profiles = await self.hass.async_add_executor_job(load_profiles, integration)
         return profiles[data.get(CONF_PROFILE, DEFAULT_PROFILE)]

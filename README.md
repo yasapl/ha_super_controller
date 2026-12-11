@@ -38,7 +38,7 @@ open **Settings → Devices & services → Add integration → Super Controller*
 | --- | --- |
 | Zigbee2MQTT | Choose **Find Zigbee2MQTT devices** or **Enter Zigbee2MQTT topics manually**. Choose a compatible profile if the controller is unrecognized. |
 | ZHA | Choose **ZHA controller** and select a paired device. Choose its ControllerX profile if the model is unrecognized. |
-| Matter | Choose **Matter controller** and select the remote's button entities. A remote with several buttons can use one entry. |
+| Matter | Choose **Matter controller** and select the remote. Its enabled Matter button entities are grouped in one entry. |
 | Home Assistant | Choose **Home Assistant entity** and select an event entity, sensor, or another entity. Use **State attribute** for an input such as a sensor's `action` attribute. |
 
 Select a Home Assistant light, a Matter light, or a Zigbee2MQTT light or group as the default target.

@@ -55,9 +55,9 @@
       },
       "matter": {
         "title": "Matter controller",
-        "description": "Choose the Matter button entities you want to use. You can select multiple buttons on the same remote. Choose a light for default control, or skip the target to configure actions per gesture.",
+        "description": "Choose a Matter remote. Its enabled button events are added to one controller. Choose a default light, or configure actions per gesture after setup.",
         "data": {
-          "source_entity": "Matter buttons",
+          "device_id": "Matter remote",
           "light": "Matter light",
           "ha_light": "Home Assistant light",
           "z2m_light_topic": "MQTT topic"
@@ -98,7 +98,7 @@
       "invalid_target_topic": "Enter a valid Zigbee2MQTT light or group topic, such as zigbee2mqtt/Kitchen lights.",
       "invalid_base_topic": "Enter a valid MQTT base topic without wildcards.",
       "select_profile": "Choose a compatible profile for this controller.",
-      "invalid_matter_source": "Select one or more Matter button event entities.",
+      "invalid_matter_source": "Select a Matter device with at least one enabled button event entity.",
       "invalid_source": "Select an existing Home Assistant entity.",
       "event_attribute": "Event entities use their event type. Clear the state attribute field.",
       "no_gestures": "No gestures are available. For a state or attribute input, enter its values. For an event entity, check that it is enabled and exposes event types.",
@@ -136,7 +136,8 @@
           "button_actions": "Button actions",
           "discover_light": "Find a Zigbee2MQTT light or group",
           "multi_click": "Multi-click timing",
-          "multi_click_actions": "Multi-click actions"
+          "multi_click_actions": "Multi-click actions",
+          "button_mapper": "Button mapper"
         }
       },
       "button_actions_menu": {
@@ -251,6 +252,20 @@
       "remove_multi_click": {
         "title": "Remove multi-click action",
         "description": "Submit to remove the selected action."
+      },
+      "button_mapper": {
+        "title": "Button mapper",
+        "description": "Choose a button to set its default hold direction.",
+        "data": {
+          "button": "Matter button"
+        }
+      },
+      "button_hold_direction": {
+        "title": "Hold direction for {button}",
+        "description": "Choose the brightness direction when this button is held. Custom gesture actions take precedence.",
+        "data": {
+          "direction": "Hold direction"
+        }
       }
     },
     "error": {

@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import State, split_entity_id
+from homeassistant.core import HomeAssistant, State, split_entity_id
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_INPUT_ATTRIBUTE,
@@ -29,10 +31,56 @@ _DEFAULT_ACTIONS = {
 }
 _MATTER_ACTIONS = {
     "multi_press_1": "toggle",
-    "long_press": "hold_brightness_toggle",
+    "single_press": "toggle",
+    "long_press_end": "release",
     "long_release": "release",
     "switch_latched": "toggle",
 }
+
+
+MATTER_HOLD_GESTURES = {"long_press", "long_press_start"}
+MATTER_DIRECTIONS = {"up": "Brighten", "down": "Dim", "toggle": "Alternate direction"}
+_BILRESA_DUAL_BUTTON_HOLDS = {"1": "up", "2": "down"}
+
+
+def matter_hold_direction(hass: HomeAssistant, entity_id: str) -> str:
+    """Get the default hold direction from a known Matter button profile."""
+    entity = er.async_get(hass).async_get(entity_id)
+    if entity is None or entity.platform != INPUT_MATTER or not entity.device_id:
+        return "toggle"
+    device = dr.async_get(hass).async_get(entity.device_id)
+    if device is None or not (device.model or "").casefold().startswith(
+        "bilresa dual button"
+    ):
+        return "toggle"
+
+    # HA's Matter event unique ID ends in endpoint, discovery key, cluster, attribute.
+    parts = entity.unique_id.rsplit("-", 4)
+    if len(parts) == 5 and parts[2] == "GenericSwitch":
+        return _BILRESA_DUAL_BUTTON_HOLDS.get(parts[1], "toggle")
+    return "toggle"
+
+
+def matter_gesture_name(gesture: str) -> str:
+    """Describe Matter event types without changing their stored IDs."""
+    names = {
+        "multi_press_1": "Single press",
+        "multi_press_2": "Double press",
+        "multi_press_3": "Triple press",
+        "single_press": "Single press",
+        "initial_press": "Press",
+        "short_release": "Short press release",
+        "long_press": "Hold",
+        "long_release": "Release after hold",
+        "long_press_start": "Hold",
+        "long_press_end": "Release after hold",
+        "switch_latched": "Switch position changed",
+    }
+    if (name := names.get(gesture)) is not None:
+        return name
+    if (count := gesture.removeprefix("multi_press_")) != gesture and count.isdecimal():
+        return f"{count} presses"
+    return gesture.replace("_", " ").capitalize()
 
 
 def _gesture_value(value: object) -> str | None:
@@ -63,7 +111,9 @@ class EntityInput:
         """Prefix gestures with the button entity when several are configured."""
         return f"{entity_id}:{gesture}" if len(self.entities) > 1 else gesture
 
-    def profile(self) -> ControllerProfile:
+    def profile(
+        self, hass: HomeAssistant, hold_directions: Mapping[str, str] | None = None
+    ) -> ControllerProfile:
         """Expose entity gestures to the same editor and runtime as MQTT."""
         defaults = _MATTER_ACTIONS if self.kind == INPUT_MATTER else _DEFAULT_ACTIONS
         mappings: dict[str, str | None] = {}
@@ -74,11 +124,16 @@ class EntityInput:
                 else "initial_press"
             )
             for gesture in gestures:
-                mappings[self.gesture_key(entity_id, gesture)] = (
-                    "toggle"
-                    if self.kind == INPUT_MATTER and gesture == tap
-                    else defaults.get(gesture)
-                )
+                action = defaults.get(gesture)
+                if self.kind == INPUT_MATTER:
+                    if gesture == tap:
+                        action = "toggle"
+                    elif gesture in MATTER_HOLD_GESTURES:
+                        direction = (hold_directions or {}).get(entity_id)
+                        if direction not in MATTER_DIRECTIONS:
+                            direction = matter_hold_direction(hass, entity_id)
+                        action = f"hold_brightness_{direction}"
+                mappings[self.gesture_key(entity_id, gesture)] = action
         return ControllerProfile(self.kind, {"Light": mappings})
 
     def changed_gesture(self, old: State, new: State) -> str | None:
@@ -103,18 +158,23 @@ class EntityInput:
 
 
 def entity_gestures(
-    entity_id: str, state: State | None, attribute: str | None
+    entity_id: str,
+    state: State | None,
+    attribute: str | None,
+    *,
+    capabilities: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """Read advertised event types, enum options, or binary states."""
     domain, _ = split_entity_id(entity_id)
     if domain == "binary_sensor" and not attribute:
         return ["on", "off"]
-    if state is None:
-        return []
+    attributes = state.attributes if state is not None else {}
     if domain == "event":
-        values = state.attributes.get("event_types")
+        values = attributes.get("event_types") or (capabilities or {}).get(
+            "event_types"
+        )
     elif not attribute:
-        values = state.attributes.get("options")
+        values = attributes.get("options")
     else:
         return []
     if not isinstance(values, (list, tuple)):

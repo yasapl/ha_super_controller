@@ -19,15 +19,23 @@ with its firmware. Super Controller uses the rate set under **Light settings**.
 
 ## Matter
 
-Select the button event entities exposed by Home Assistant after pairing the
-remote. Each selected button exposes the event types supported by that device.
-With multiple buttons in an entry, the gesture picker prefixes each event type
-with the button entity ID.
+Select the Matter remote after pairing it in Home Assistant. Super Controller
+groups its enabled button event entities in one entry. When there are several
+buttons, **Button actions** shows the name of the button next to each gesture.
+On devices that report counted presses, `multi_press_1` is **Single press**
+and `multi_press_2` is **Double press**. Existing button-based entries still use
+their selected entities.
+
+For the IKEA BILRESA dual button, holding **Button (1)** brightens and
+holding **Button (2)** dims with a default light target. To change either
+direction, open **Configure → Button mapper** and select the button. The mapper
+offers **Brighten**, **Dim**, and **Alternate direction**. Custom actions for a
+specific hold take precedence over the mapper.
 
 | Gesture | Default action with a light target |
 | --- | --- |
 | Single press | Toggle. This uses `multi_press_1`, `short_release` when the button also reports a long press, or `initial_press` on other momentary switches. |
-| `long_press` | Start dimming, alternating direction between holds. |
+| `long_press` | Start brightness movement in the assigned direction. The generic default alternates between holds. |
 | `long_release` | Stop dimming. |
 | `switch_latched` | Toggle. |
 | Other events | Assign an action in **Button actions**. |
