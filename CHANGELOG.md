@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.3 · 2026-12-11
+
+### Fixes
+
+- Show Button mapper and Controller profile when Home Assistant has cached older translations.
+- Keep profile, gesture-sequence and Zigbee2MQTT discovery menu labels visible.
+
 ## v0.1.2 · 2026-12-11
 
 ### Gesture sequences
