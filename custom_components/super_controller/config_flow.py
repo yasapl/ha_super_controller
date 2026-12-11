@@ -130,6 +130,44 @@ def _z2m_target_picker(choices: dict[str, str]) -> selector.Selector:
     return selector.TextSelector()
 
 
+_Z2M_TARGET_SECTION = "zigbee2mqtt_target"
+
+
+def _z2m_target_input(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Unwrap the form section without changing stored target settings."""
+    values = dict(user_input)
+    values.update(values.pop(_Z2M_TARGET_SECTION, {}))
+    return values
+
+
+def _show_z2m_target_form(
+    flow: ConfigFlow | OptionsFlowWithReload,
+    *,
+    step_id: str,
+    data_schema: Any,
+    errors: dict[str, str],
+) -> ConfigFlowResult:
+    """Give the existing Zigbee2MQTT picker a persistent, translated heading."""
+    fields = {}
+    for key, field in data_schema.schema.items():
+        if key.schema == CONF_Z2M_LIGHT_TOPIC:
+            marker = (
+                _forms.Required if isinstance(key, _forms.Required) else _forms.Optional
+            )
+            fields[marker(_Z2M_TARGET_SECTION)] = data_entry_flow.section(
+                _forms.Schema({key: field})
+            )
+        else:
+            fields[key] = field
+    errors = {
+        _Z2M_TARGET_SECTION if key == CONF_Z2M_LIGHT_TOPIC else key: value
+        for key, value in errors.items()
+    }
+    return flow.async_show_form(
+        step_id=step_id, data_schema=_forms.Schema(fields), errors=errors
+    )
+
+
 def _base_topic_schema(default: str) -> Any:
     return _forms.Schema(
         {_forms.Required(CONF_Z2M_BASE_TOPIC, default=default): selector.TextSelector()}
@@ -182,6 +220,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
         profiles = await self.hass.async_add_executor_job(load_profiles, INPUT_ZHA)
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _z2m_target_input(user_input)
             device_id = user_input[CONF_DEVICE_ID]
             device = dr.async_get(self.hass).async_get(device_id)
             errors = _target_errors(user_input, None)
@@ -225,7 +264,8 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
             }
         )
-        return self.async_show_form(
+        return _show_z2m_target_form(
+            self,
             step_id="zha",
             data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
@@ -249,6 +289,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
         matter = kind == INPUT_MATTER
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _z2m_target_input(user_input)
             selection = user_input["source_entity"]
             entity_ids = sorted(set(selection)) if matter else [selection]
             attribute = (user_input.get(CONF_INPUT_ATTRIBUTE) or "").strip() or None
@@ -339,7 +380,8 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
             fields[_forms.Optional("input_gestures")] = selector.TextSelector(
                 selector.TextSelectorConfig(multiline=True)
             )
-        return self.async_show_form(
+        return _show_z2m_target_form(
+            self,
             step_id=kind,
             data_schema=self.add_suggested_values_to_schema(
                 _forms.Schema(fields), user_input
@@ -377,6 +419,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
         profiles = await self.hass.async_add_executor_job(load_profiles)
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _z2m_target_input(user_input)
             topic = user_input[CONF_TOPIC]
             remote = self._discovery.remotes[topic]
             model = user_input.get(CONF_PROFILE) or remote.profile
@@ -414,7 +457,8 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
         }
 
-        return self.async_show_form(
+        return _show_z2m_target_form(
+            self,
             step_id="discovered_controller",
             data_schema=self.add_suggested_values_to_schema(
                 _forms.Schema(fields), user_input
@@ -429,6 +473,7 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
         profiles = await self.hass.async_add_executor_job(load_profiles)
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _z2m_target_input(user_input)
             topic = user_input[CONF_TOPIC].strip()
             model = user_input.get(CONF_PROFILE, DEFAULT_PROFILE)
             if model not in profiles:
@@ -460,7 +505,8 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): selector.TextSelector(),
             }
         )
-        return self.async_show_form(
+        return _show_z2m_target_form(
+            self,
             step_id="manual",
             data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
@@ -775,6 +821,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Save the discovered target while keeping the other controller options."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _z2m_target_input(user_input)
             errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
             if not errors:
                 return self.async_create_entry(
@@ -797,7 +844,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 )
             }
         )
-        return self.async_show_form(
+        return _show_z2m_target_form(
+            self,
             step_id="discovered_light",
             data_schema=self.add_suggested_values_to_schema(
                 schema,
@@ -814,23 +862,15 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Update light settings while preserving gesture mappings."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            values = dict(user_input)
-            manual_topic = (values.pop("manual_z2m_light_topic", "") or "").strip()
-            if manual_topic and values.get(CONF_Z2M_LIGHT_TOPIC):
-                errors["manual_z2m_light_topic"] = "multiple_targets"
-            else:
-                if manual_topic:
-                    values[CONF_Z2M_LIGHT_TOPIC] = manual_topic
-                errors = _target_errors(values, self.config_entry.data.get(CONF_TOPIC))
-                if manual_topic and CONF_Z2M_LIGHT_TOPIC in errors:
-                    errors["manual_z2m_light_topic"] = errors.pop(CONF_Z2M_LIGHT_TOPIC)
+            user_input = _z2m_target_input(user_input)
+            errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
             if not errors:
                 options = {
                     **self.config_entry.options,
                     CONF_LIGHT: None,
                     CONF_HA_LIGHT: None,
-                    **values,
-                    CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(values),
+                    **user_input,
+                    CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
                 }
                 return self.async_create_entry(title="", data=options)
 
@@ -843,20 +883,11 @@ class SuperControllerOptions(OptionsFlowWithReload):
         choices = await self._async_target_choices(
             [current_topic] if current_topic else []
         )
-        target_fields = {
-            _forms.Optional(CONF_Z2M_LIGHT_TOPIC): (
-                _topic_picker(choices) if choices else selector.TextSelector()
-            )
-        }
-        if choices or values.get("manual_z2m_light_topic"):
-            target_fields[_forms.Optional("manual_z2m_light_topic")] = (
-                selector.TextSelector()
-            )
         schema = _forms.Schema(
             {
                 _forms.Optional(CONF_LIGHT): _matter_light,
                 _forms.Optional(CONF_HA_LIGHT): _ha_light,
-                **target_fields,
+                _forms.Optional(CONF_Z2M_LIGHT_TOPIC): _z2m_target_picker(choices),
                 _forms.Required(
                     CONF_RATE, default=DEFAULT_RATE
                 ): selector.NumberSelector(
@@ -869,7 +900,8 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 ),
             }
         )
-        return self.async_show_form(
+        return _show_z2m_target_form(
+            self,
             step_id="light_settings",
             data_schema=self.add_suggested_values_to_schema(
                 schema,

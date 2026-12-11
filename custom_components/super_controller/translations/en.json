@@ -8,13 +8,22 @@
           "profile": "Controller model",
           "topic": "Zigbee2MQTT device topic",
           "light": "Matter light",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
           "ha_light": "Home Assistant light"
         },
         "data_description": {
           "topic": "Enter the topic of the remote, for example zigbee2mqtt/Kitchen RODRET.",
-          "light": "Use native movement with Matter Level Control.",
-          "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights."
+          "light": "Use native movement with Matter Level Control."
+        },
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+            },
+            "data_description": {
+              "z2m_light_topic": "For example, zigbee2mqtt/Kitchen lights."
+            }
+          }
         }
       },
       "user": {
@@ -41,8 +50,15 @@
           "topic": "Zigbee2MQTT controller",
           "profile": "Controller profile",
           "light": "Matter light",
-          "z2m_light_topic": "Zigbee2MQTT light or group",
           "ha_light": "Home Assistant light"
+        },
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Zigbee2MQTT light or group"
+            }
+          }
         }
       },
       "discovery_unavailable": {
@@ -59,8 +75,15 @@
         "data": {
           "source_entity": "Matter buttons",
           "light": "Matter light",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
           "ha_light": "Home Assistant light"
+        },
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+            }
+          }
         }
       },
       "entity": {
@@ -71,12 +94,19 @@
           "input_attribute": "State attribute",
           "input_gestures": "Additional gesture values",
           "light": "Matter light",
-          "z2m_light_topic": "Native Zigbee2MQTT light or group topic",
           "ha_light": "Home Assistant light"
         },
         "data_description": {
           "input_attribute": "For an attribute such as action, enter its exact name. Leave empty to watch the entity state or its event type.",
           "input_gestures": "Enter each state or attribute value on a separate line. Event types, enum options, and binary sensor states are detected automatically."
+        },
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Native Zigbee2MQTT light or group topic"
+            }
+          }
         }
       },
       "zha": {
@@ -86,8 +116,15 @@
           "device_id": "ZHA device",
           "profile": "Controller profile",
           "light": "Matter light",
-          "z2m_light_topic": "Zigbee2MQTT light or group topic",
           "ha_light": "Home Assistant light"
+        },
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Zigbee2MQTT light or group topic"
+            }
+          }
         }
       }
     },
@@ -117,18 +154,26 @@
           "light": "Matter light",
           "rate": "Movement rate",
           "max_hold": "Maximum hold time in seconds",
-          "z2m_light_topic": "Zigbee2MQTT light or group",
-          "manual_z2m_light_topic": "Manual Zigbee2MQTT topic",
           "ha_light": "Home Assistant light"
         },
         "data_description": {
           "rate": "Brightness level units per second, or mireds per second for Zigbee2MQTT colour-temperature movement.",
           "max_hold": "Stops dimming if the release event is missed.",
           "light": "Use native movement with Matter Level Control.",
-          "manual_z2m_light_topic": "Use when the light or group is missing from the list. For example, zigbee2mqtt/Kitchen lights.",
           "ha_light": "Use Home Assistant light actions. Hold dimming uses brightness steps on dimmable lights."
         },
-        "description": "Choose one default light target, or leave all targets blank to use button actions only."
+        "description": "Choose one default light target, or leave all targets blank to use button actions only.",
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Light, group, or MQTT topic"
+            },
+            "data_description": {
+              "z2m_light_topic": "Select a discovered light or group, or enter its MQTT topic."
+            }
+          }
+        }
       },
       "init": {
         "title": "Super Controller",
@@ -165,8 +210,13 @@
       },
       "discovered_light": {
         "title": "Choose a Zigbee2MQTT light or group",
-        "data": {
-          "z2m_light_topic": "Zigbee2MQTT light or group"
+        "sections": {
+          "zigbee2mqtt_target": {
+            "name": "Zigbee2MQTT light or group",
+            "data": {
+              "z2m_light_topic": "Zigbee2MQTT light or group"
+            }
+          }
         }
       },
       "discovery_unavailable": {

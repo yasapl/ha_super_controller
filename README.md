@@ -42,7 +42,7 @@ open **Settings → Devices & services → Add integration → Super Controller*
 
 Select a Home Assistant light, a Matter light, or a Zigbee2MQTT light or group as the default target.
 Under **Light settings**, select a discovered **Zigbee2MQTT light or group**
-by name. An MQTT topic can also be entered manually.
+by name or enter its MQTT topic in the same field.
 Leave the target fields empty to configure custom actions or use automation events.
 Change the default target under **Configure → Light settings**, or use
 **Find a Zigbee2MQTT light or group** to select a target by name.
