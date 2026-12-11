@@ -130,14 +130,12 @@ def _z2m_target_picker(choices: dict[str, str]) -> selector.Selector:
     return selector.TextSelector()
 
 
-_Z2M_TARGET_SECTION = "zigbee2mqtt_target"
+_Z2M_TARGET_LABEL = "zigbee2mqtt_target_label"
 
 
 def _z2m_target_input(user_input: dict[str, Any]) -> dict[str, Any]:
-    """Unwrap the form section without changing stored target settings."""
-    values = dict(user_input)
-    values.update(values.pop(_Z2M_TARGET_SECTION, {}))
-    return values
+    """Keep the display label out of saved target settings."""
+    return {key: value for key, value in user_input.items() if key != _Z2M_TARGET_LABEL}
 
 
 def _show_z2m_target_form(
@@ -147,22 +145,18 @@ def _show_z2m_target_form(
     data_schema: Any,
     errors: dict[str, str],
 ) -> ConfigFlowResult:
-    """Give the existing Zigbee2MQTT picker a persistent, translated heading."""
+    """Place a standalone label above the flat Zigbee2MQTT picker."""
     fields = {}
     for key, field in data_schema.schema.items():
         if key.schema == CONF_Z2M_LIGHT_TOPIC:
-            marker = (
-                _forms.Required if isinstance(key, _forms.Required) else _forms.Optional
+            fields[_forms.Optional(_Z2M_TARGET_LABEL)] = selector.ConstantSelector(
+                selector.ConstantSelectorConfig(
+                    value=True,
+                    label="Zigbee2MQTT light or group",
+                    translation_key=_Z2M_TARGET_LABEL,
+                )
             )
-            fields[marker(_Z2M_TARGET_SECTION)] = data_entry_flow.section(
-                _forms.Schema({key: field})
-            )
-        else:
-            fields[key] = field
-    errors = {
-        _Z2M_TARGET_SECTION if key == CONF_Z2M_LIGHT_TOPIC else key: value
-        for key, value in errors.items()
-    }
+        fields[key] = field
     return flow.async_show_form(
         step_id=step_id, data_schema=_forms.Schema(fields), errors=errors
     )
