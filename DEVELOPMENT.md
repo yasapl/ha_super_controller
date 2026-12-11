@@ -307,15 +307,18 @@ is pending.
 - A new remote profile should translate its input into gestures at the input
   boundary. Reuse the per-target coordinator for native light movement so
   the new profile respects existing holds, releases, and timeouts.
-- ZHA and deCONZ input, and built-in cover and media-player target modes,
-  remain future work. Custom Home Assistant actions can already target covers
-  and media players.
+- Built-in cover and media-player target modes remain future work. Custom
+  Home Assistant actions can already target covers and media players.
 - On Home Assistant 2026.11 and later, use **Settings → Marketplace → Add
   from link** to add the repository for testing.
   When the repository has no GitHub release, the Marketplace uses the latest
   default-branch commit and displays its hash. Keep the existing `hacs.json`
   filename for Marketplace compatibility.
-- For a versioned release, update the version in the integration manifest,
-  verify the test matrix and hardware, and publish a GitHub Release from
-  that commit with the corresponding version tag and release notes.
+- For every release, update the integration manifest version and add a dated
+  entry to [CHANGELOG.md](CHANGELOG.md). Describe user-facing changes, fixes,
+  and any required upgrade steps. After verification, publish a GitHub Release
+  from that commit with the matching version tag. Paste the corresponding
+  changelog entry into the GitHub Release description so it appears in the
+  Home Assistant Marketplace update dialog. Verify the published release
+  includes the notes.
   [Marketplace installation](https://www.home-assistant.io/integrations/marketplace/#custom-repositories) · [Marketplace release guidance](https://contributors.home-assistant.io/marketplace/guides/releases/)

@@ -22,9 +22,10 @@ link** and add `yasapl/ha_super_controller`. Connect GitHub if prompted. Open th
 repository in the Marketplace and select **Install**.
 
 For an existing Marketplace installation, open **Settings → Updates**, apply
-the Super Controller update, and restart Home Assistant. During development,
-Marketplace installs the current commit on `main` and displays its commit hash
-as the version. Your existing controller entries are available after restart.
+the Super Controller update, and restart Home Assistant. The update dialog
+includes the changelog for the available release. Your existing controller
+entries are available after restart.
+[Changelog](CHANGELOG.md)
 [Home Assistant Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/#keeping-installations-up-to-date) · [Marketplace versioning](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 For a manual installation, copy `custom_components/super_controller` into
