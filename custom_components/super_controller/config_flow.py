@@ -463,7 +463,11 @@ class SuperControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                 if self._discovery.remotes:
                     return await self.async_step_discovered_controller()
                 return self.async_show_menu(
-                    step_id="discovery_unavailable", menu_options=["discover", "manual"]
+                    step_id="discovery_unavailable",
+                    menu_options={
+                        "discover": "Try another base topic",
+                        "manual": "Enter topics manually",
+                    },
                 )
             errors[CONF_Z2M_BASE_TOPIC] = "invalid_base_topic"
 
@@ -616,32 +620,38 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the options menu."""
-        menu_options = [
-            "light_settings",
-            "discover_light",
-            "button_actions",
-            "controller_profile",
-            "multi_click_actions",
-            "multi_click",
-        ]
+        # A frontend with cached translations can still display these labels.
+        menu_options = {
+            "light_settings": "Light settings",
+            "discover_light": "Find a Zigbee2MQTT light or group",
+            "button_actions": "Button actions",
+        }
         if self._matter_hold_buttons():
-            menu_options.insert(3, "button_mapper")
+            menu_options["button_mapper"] = "Button mapper"
+        menu_options.update(
+            controller_profile="Controller profile",
+            multi_click_actions="Multi-click actions",
+            multi_click="Multi-click timing",
+        )
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
     async def async_step_controller_profile(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit a controller's reusable action map."""
-        menu = ["profile_gesture", "gesture_sequences"]
+        menu = {
+            "profile_gesture": "Map a gesture",
+            "gesture_sequences": "Gesture sequences",
+        }
         data = self.config_entry.data
         if data.get(CONF_INPUT_TYPE) == INPUT_MATTER:
-            menu.append("button_alias")
+            menu["button_alias"] = "Name a button"
         if (model := model_key(self.hass, data)) is not None:
-            menu.append("save_controller_profile")
+            menu["save_controller_profile"] = "Save as profile"
             if (await SavedProfiles.for_hass(self.hass).async_read(model)).get(
                 "profiles"
             ):
-                menu.append("apply_controller_profile")
+                menu["apply_controller_profile"] = "Apply saved profile"
         return self.async_show_menu(step_id="controller_profile", menu_options=menu)
 
     async def async_step_profile_gesture(
@@ -887,13 +897,16 @@ class SuperControllerOptions(OptionsFlowWithReload):
             label = gestures.get(step["gesture"], step["gesture"])
             timing = f" · wait {step['wait_ms']} ms, then within {step['within_ms']} ms"
             lines.append(f"{index}. {label}{timing if index > 1 else ''}")
-        menu = ["add_sequence_block", "sequence_details"]
+        menu = {
+            "add_sequence_block": "Add a gesture block",
+            "sequence_details": "Edit name or action",
+        }
         if steps:
-            menu.append("choose_sequence_block")
+            menu["choose_sequence_block"] = "Edit, move or remove a block"
         if len(steps) >= 2:
-            menu.append("save_gesture_sequence")
+            menu["save_gesture_sequence"] = "Save sequence"
         if self._original_sequence is not None:
-            menu.append("remove_gesture_sequence")
+            menu["remove_gesture_sequence"] = "Remove sequence"
         return self.async_show_menu(
             step_id="sequence_blocks",
             description_placeholders={
@@ -1350,7 +1363,10 @@ class SuperControllerOptions(OptionsFlowWithReload):
                     return await self.async_step_discovered_light()
                 return self.async_show_menu(
                     step_id="discovery_unavailable",
-                    menu_options=["discover_light", "light_settings"],
+                    menu_options={
+                        "discover_light": "Try another base topic",
+                        "light_settings": "Enter a target manually",
+                    },
                 )
             errors[CONF_Z2M_BASE_TOPIC] = "invalid_base_topic"
 
