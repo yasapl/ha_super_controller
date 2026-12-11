@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.1 · 2026-12-11
+
+### Matter remotes
+
+- Select the whole remote during setup. Its enabled buttons are grouped in one controller entry.
+- Button actions shows which button each gesture belongs to, with clear labels for Single press, Double press, Hold, and Release.
+
+### Button mapper
+
+- Set each button’s hold action to Brighten, Dim, or Alternate direction under Configure → Button mapper.
+- IKEA BILRESA dual button (32769) is the first Matter remote with a built-in per-button hold mapping. Hold Button 1 to brighten or Button 2 to dim. Custom hold actions take precedence.
+
 ## v0.1.0 · 2026-12-11
 
 First versioned release of Super Controller.
