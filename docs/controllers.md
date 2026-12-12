@@ -28,9 +28,11 @@ their selected entities.
 
 For the IKEA BILRESA dual button, holding **Button (1)** brightens and
 holding **Button (2)** dims with a default light target. To change either
-direction, open **Configure → Button mapper** and select the button. The mapper
-offers **Brighten**, **Dim**, and **Alternate direction**. Custom actions for a
-specific hold take precedence over the mapper.
+direction, open **Configure → Controller profile → Map a gesture**, select
+that button's **Hold** gesture, and choose **Brighten continuously**,
+**Dim continuously**, or **Alternate hold direction**. Existing hold choices
+are available in the same editor. Custom actions under **Button actions**
+take precedence.
 
 | Gesture | Default action with a light target |
 | --- | --- |
@@ -63,9 +65,12 @@ to select a compatible configuration.
 
 ## Custom controller profiles
 
-Open **Configure → Controller profile** to map a reported gesture to an action
-such as **Turn on**, **Turn off**, **Brightness step up**, or **Brighten
-continuously**. These actions use the remote's default light target. Custom
+Open **Configure → Controller profile → Map a gesture** to assign a light action
+to a reported press, hold or release. The catalog includes power, brightness
+steps and holds, and turning on at minimum, 50%, or maximum brightness.
+For tunable-white lights, choose a warmer or cooler step, or set the warmest
+or coolest temperature the light supports.
+These actions use the remote's default light target. Custom
 actions under **Button actions** still take precedence for individual
 gestures. For Matter, **Name a button** adds an optional label such as
 “Big red middle button” for use in gesture pickers.

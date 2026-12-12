@@ -10,6 +10,11 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.components.light import (
+    ATTR_COLOR_TEMP_KELVIN,
+    ATTR_MAX_COLOR_TEMP_KELVIN,
+    ATTR_MIN_COLOR_TEMP_KELVIN,
+)
 from homeassistant.core import (
     Context,
     Event,
@@ -33,7 +38,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_LIGHT_COMMANDS = {
+_LIGHT_COMMANDS: dict[str, tuple[str, dict[str, str | int]]] = {
     "on": ("turn_on", {}),
     "off": ("turn_off", {}),
     "toggle": ("toggle", {}),
@@ -47,6 +52,7 @@ _HOLDS = {"hold_brightness_up": "up", "hold_brightness_down": "down"}
 _BRIGHTNESS_HOLD_ACTIONS = {*_HOLDS, "hold_brightness_toggle"}
 _COLOR_HOLDS = {"hold_colortemp_up": "up", "hold_colortemp_down": "down"}
 _COLOR_STEPS = {"click_colortemp_up": 25, "click_colortemp_down": -25}
+_COLOR_PRESETS = {"on_full_color_temp": "warmest", "on_min_color_temp": "coolest"}
 _MQTT_POWER = {"turn_on": "ON", "turn_off": "OFF", "toggle": "TOGGLE"}
 _STOP_RETRY_DELAY = 1
 _HA_STEP_INTERVAL = 0.25
@@ -136,21 +142,53 @@ class LightTarget:
 
     def _light_command(
         self, action: str, payload: dict[str, Any]
-    ) -> tuple[str, dict[str, int]] | None:
-        if self.command_topic:
-            if action in _COLOR_STEPS:
-                return "turn_on", {"color_temp_step": _COLOR_STEPS[action]}
-            if action == "colortemp_from_controller":
-                value = payload.get("action_color_temperature")
-                if type(value) is int and 1 <= value <= 65279:
-                    return "turn_on", {"color_temp": value}
-                return None
+    ) -> tuple[str, dict[str, str | int]] | None:
+        if action in _COLOR_STEPS or action in _COLOR_PRESETS:
+            return self._color_temperature_command(action)
+        if self.command_topic and action == "colortemp_from_controller":
+            value = payload.get("action_color_temperature")
+            if type(value) is int and 1 <= value <= 65279:
+                return "turn_on", {"color_temp": value}
+            return None
         if action == "brightness_from_controller_level":
             level = payload.get("action_level")
             if type(level) is int and 0 <= level <= 254:
                 return "turn_on", {"brightness": round(level * 255 / 254)}
             return None
         return _LIGHT_COMMANDS.get(action)
+
+    def _color_temperature_command(
+        self, action: str
+    ) -> tuple[str, dict[str, str | int]] | None:
+        preset = _COLOR_PRESETS.get(action)
+        if self.command_topic:
+            if preset:
+                return "turn_on", {"color_temp": preset}
+            return "turn_on", {"color_temp_step": _COLOR_STEPS[action]}
+
+        assert self.entity_id is not None
+        state = self.hass.states.get(self.entity_id)
+        if state is None:
+            return None
+        attrs = state.attributes
+        warmest = attrs.get(ATTR_MIN_COLOR_TEMP_KELVIN)
+        coolest = attrs.get(ATTR_MAX_COLOR_TEMP_KELVIN)
+        if not (
+            type(warmest) is int and type(coolest) is int and 0 < warmest <= coolest
+        ):
+            return None
+        if preset:
+            kelvin = warmest if preset == "warmest" else coolest
+        else:
+            current = attrs.get(ATTR_COLOR_TEMP_KELVIN)
+            if type(current) is not int or current <= 0:
+                current = (warmest + coolest) / 2
+            current = min(coolest, max(warmest, current))
+            # Zigbee2MQTT steps in mireds. Preserve the same direction in Kelvin.
+            mireds = 1_000_000 / current + _COLOR_STEPS[action]
+            mireds = min(1_000_000 / warmest, max(1_000_000 / coolest, mireds))
+            kelvin = round(1_000_000 / mireds)
+        return "turn_on", {ATTR_COLOR_TEMP_KELVIN: kelvin}
 
     async def async_disconnect(self, remote_id: str) -> None:
         """Stop a hold owned by a remote being unloaded."""
@@ -298,7 +336,9 @@ class LightTarget:
             if not await self._async_stop() and retry:
                 self._schedule_stop(hold, _STOP_RETRY_DELAY, retry=False)
 
-    async def _async_light_command(self, service: str, data: dict[str, int]) -> None:
+    async def _async_light_command(
+        self, service: str, data: dict[str, str | int]
+    ) -> None:
         try:
             if self.command_topic:
                 await self._async_publish(self._z2m_light_command(service, data))
@@ -313,16 +353,18 @@ class LightTarget:
             _LOGGER.warning("light.%s failed for %s: %s", service, self.address, err)
 
     @staticmethod
-    def _z2m_light_command(service: str, data: dict[str, int]) -> dict[str, str | int]:
-        if "brightness_step_pct" in data:
-            return {"brightness_step": round(data["brightness_step_pct"] * 254 / 100)}
-        if "brightness_pct" in data:
+    def _z2m_light_command(
+        service: str, data: dict[str, str | int]
+    ) -> dict[str, str | int]:
+        if isinstance(step_pct := data.get("brightness_step_pct"), int):
+            return {"brightness_step": round(step_pct * 254 / 100)}
+        if isinstance(brightness_pct := data.get("brightness_pct"), int):
             return {
                 "state": "ON",
-                "brightness": round(data["brightness_pct"] * 254 / 100),
+                "brightness": round(brightness_pct * 254 / 100),
             }
-        if "brightness" in data:
-            return {"state": "ON", "brightness": round(data["brightness"] * 254 / 255)}
+        if isinstance(brightness := data.get("brightness"), int):
+            return {"state": "ON", "brightness": round(brightness * 254 / 255)}
         if "color_temp_step" in data:
             return {"color_temp_step": data["color_temp_step"]}
         return {"state": _MQTT_POWER[service], **data}

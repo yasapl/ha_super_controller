@@ -54,12 +54,9 @@ from .const import (
 )
 from .controller import multi_click_gesture
 from .entity_input import (
-    MATTER_DIRECTIONS,
-    MATTER_HOLD_GESTURES,
     EntityInput,
     entity_gestures,
     matter_gesture_name,
-    matter_hold_direction,
 )
 from .gesture_sequence import GestureSequence, sequences_conflict
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
@@ -625,14 +622,10 @@ class SuperControllerOptions(OptionsFlowWithReload):
             "light_settings": "Light settings",
             "discover_light": "Find a Zigbee2MQTT light or group",
             "button_actions": "Button actions",
+            "controller_profile": "Controller profile",
+            "multi_click_actions": "Multi-click actions",
+            "multi_click": "Multi-click timing",
         }
-        if self._matter_hold_buttons():
-            menu_options["button_mapper"] = "Button mapper"
-        menu_options.update(
-            controller_profile="Controller profile",
-            multi_click_actions="Multi-click actions",
-            multi_click="Multi-click timing",
-        )
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
     async def async_step_controller_profile(
@@ -675,6 +668,11 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Set, unset or disable the gesture's standard action."""
         options = dict(self.config_entry.options)
         actions = dict(options.get(CONF_LIGHT_ACTION_MAP, {}))
+        legacy_directions = options.pop(CONF_MATTER_HOLD_DIRECTIONS, {})
+        if legacy_directions and (
+            source := EntityInput.from_data(self.config_entry.data)
+        ):
+            actions = source.legacy_hold_actions(legacy_directions) | actions
         if user_input is not None:
             action = user_input["action"]
             if action == "default":
@@ -687,6 +685,11 @@ class SuperControllerOptions(OptionsFlowWithReload):
         current = actions.get(self._gesture, "default")
         return self.async_show_form(
             step_id="profile_action",
+            description_placeholders={
+                "gesture": self._gesture_choices(frozenset({self._gesture}))[
+                    self._gesture
+                ],
+            },
             data_schema=_forms.Schema(
                 {
                     _forms.Required(
@@ -1055,69 +1058,6 @@ class SuperControllerOptions(OptionsFlowWithReload):
         ]
         return self.async_create_entry(
             title="", data={**options, CONF_GESTURE_SEQUENCES: saved}
-        )
-
-    def _matter_hold_buttons(self) -> list[str]:
-        source = EntityInput.from_data(self.config_entry.data)
-        if source is None or source.kind != INPUT_MATTER:
-            return []
-        return [
-            entity_id
-            for entity_id, gestures in source.entities.items()
-            if MATTER_HOLD_GESTURES.intersection(gestures)
-        ]
-
-    async def async_step_button_mapper(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Choose a Matter button to configure its default hold."""
-        if user_input is not None:
-            self._mapped_button = user_input["button"]
-            return await self.async_step_button_hold_direction()
-
-        overrides = self.config_entry.options.get(CONF_MATTER_HOLD_DIRECTIONS, {})
-        choices = {}
-        for button in self._matter_hold_buttons():
-            direction = overrides.get(button) or matter_hold_direction(
-                self.hass, button
-            )
-            name = self._matter_button_name(button)
-            choices[button] = f"{name} · {MATTER_DIRECTIONS[direction]}"
-        return self.async_show_form(
-            step_id="button_mapper",
-            data_schema=_forms.Schema(
-                {_forms.Required("button"): _topic_picker(choices)}
-            ),
-        )
-
-    async def async_step_button_hold_direction(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Save the mapped brightness direction for the selected button."""
-        options = dict(self.config_entry.options)
-        overrides = dict(options.get(CONF_MATTER_HOLD_DIRECTIONS, {}))
-        button = self._mapped_button
-        if user_input is not None:
-            selected = user_input["direction"]
-            if selected == "default":
-                overrides.pop(button, None)
-            else:
-                overrides[button] = selected
-            if overrides:
-                options[CONF_MATTER_HOLD_DIRECTIONS] = overrides
-            else:
-                options.pop(CONF_MATTER_HOLD_DIRECTIONS, None)
-            return self.async_create_entry(title="", data=options)
-
-        default = MATTER_DIRECTIONS[matter_hold_direction(self.hass, button)]
-        choices = {"default": f"Use device default ({default})", **MATTER_DIRECTIONS}
-        return self.async_show_form(
-            step_id="button_hold_direction",
-            description_placeholders={"button": self._matter_button_name(button)},
-            data_schema=self.add_suggested_values_to_schema(
-                _forms.Schema({_forms.Required("direction"): _topic_picker(choices)}),
-                {"direction": overrides.get(button, "default")},
-            ),
         )
 
     def _has_legacy_double_press(self) -> bool:

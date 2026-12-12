@@ -111,6 +111,16 @@ class EntityInput:
         """Prefix gestures with the button entity when several are configured."""
         return f"{entity_id}:{gesture}" if len(self.entities) > 1 else gesture
 
+    def legacy_hold_actions(self, directions: Mapping[str, str]) -> dict[str, str]:
+        """Expand saved per-button directions into editable gesture actions."""
+        return {
+            self.gesture_key(entity_id, gesture): f"hold_brightness_{direction}"
+            for entity_id, direction in directions.items()
+            if direction in MATTER_DIRECTIONS
+            for gesture in self.entities.get(entity_id, ())
+            if gesture in MATTER_HOLD_GESTURES
+        }
+
     def profile(
         self, hass: HomeAssistant, hold_directions: Mapping[str, str] | None = None
     ) -> ControllerProfile:

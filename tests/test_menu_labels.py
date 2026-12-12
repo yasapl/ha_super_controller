@@ -16,10 +16,9 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
         self.flow.hass = object()
 
     async def test_main_menu_labels_are_returned_with_steps(self):
-        with patch.object(self.flow, "_matter_hold_buttons", return_value=["button"]):
-            result = await self.flow.async_step_init()
+        result = await self.flow.async_step_init()
         menu = result["menu_options"]
-        self.assertEqual(menu["button_mapper"], "Button mapper")
+        self.assertNotIn("button_mapper", menu)
         self.assertEqual(menu["controller_profile"], "Controller profile")
 
     async def test_profile_and_sequence_menus_return_labels_for_conditional_steps(self):
@@ -59,3 +58,32 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
         )
         self.assertEqual(buttons["save_gesture_sequence"], "Save sequence")
         self.assertEqual(buttons["remove_gesture_sequence"], "Remove sequence")
+
+    async def test_gesture_editor_shows_and_can_reset_legacy_hold_setting(self):
+        entry = SimpleNamespace(
+            data={
+                "input_type": "matter",
+                "input_entities": {
+                    "event.test": ["long_press", "long_press_start", "multi_press_1"]
+                },
+            },
+            options={
+                "matter_hold_directions": {"event.test": "down"},
+                "light_action_map": {"multi_press_1": "on"},
+            },
+        )
+        self.flow._gesture = "long_press"
+        with patch.object(type(self.flow), "config_entry", entry):
+            form = await self.flow.async_step_profile_action()
+            saved = await self.flow.async_step_profile_action({"action": "default"})
+        schema = form["data_schema"]
+        marker, action_selector = next(iter(schema.schema.items()))
+        options = {item["value"] for item in action_selector.config["options"]}
+        self.assertIn("set_half_brightness", options)
+        self.assertIn("on_full_color_temp", options)
+        self.assertEqual(schema({})[marker.schema], "hold_brightness_down")
+        self.assertNotIn("matter_hold_directions", saved["data"])
+        self.assertEqual(
+            saved["data"]["light_action_map"],
+            {"multi_press_1": "on", "long_press_start": "hold_brightness_down"},
+        )

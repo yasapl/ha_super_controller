@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.4 · 2026-12-12
+
+### Gesture mapping
+
+- Edit presses, holds, and releases under **Controller profile → Map a gesture**. Existing hold directions carry over from Button mapper.
+
+### Light actions
+
+- Turn on at minimum, 50%, or maximum brightness.
+- On tunable-white lights, step warmer or cooler, or select the light’s warmest or coolest supported setting.
+
 ## v0.1.3 · 2026-12-11
 
 ### Fixes

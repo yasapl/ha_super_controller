@@ -137,7 +137,6 @@
           "discover_light": "Find a Zigbee2MQTT light or group",
           "multi_click": "Multi-click timing",
           "multi_click_actions": "Multi-click actions",
-          "button_mapper": "Button mapper",
           "controller_profile": "Controller profile"
         }
       },
@@ -254,20 +253,6 @@
         "title": "Remove multi-click action",
         "description": "Submit to remove the selected action."
       },
-      "button_mapper": {
-        "title": "Button mapper",
-        "description": "Choose a button to set its default hold direction.",
-        "data": {
-          "button": "Matter button"
-        }
-      },
-      "button_hold_direction": {
-        "title": "Hold direction for {button}",
-        "description": "Choose the brightness direction when this button is held. Custom gesture actions take precedence.",
-        "data": {
-          "direction": "Hold direction"
-        }
-      },
       "controller_profile": {
         "title": "Controller profile",
         "description": "Map gestures to standard actions for this controller's default light. Custom actions under Button actions take precedence over individual light mappings.",
@@ -286,7 +271,7 @@
         }
       },
       "profile_action": {
-        "title": "Map a gesture",
+        "title": "Light action for {gesture}",
         "data": {
           "action": "Light action"
         }
