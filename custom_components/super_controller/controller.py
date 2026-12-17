@@ -378,9 +378,12 @@ class LightTarget:
 class ClickBurst:
     """Pending clicks and counts whose timing constraints still match."""
 
-    payloads: list[dict[str, Any]]
     windows: dict[int, float]
     last_click: float
+    timeout: float
+    count: int = 0
+    payload: dict[str, Any] | None = None
+    match: tuple[int, dict[str, Any]] | None = None
     timer: asyncio.TimerHandle | None = None
 
 
@@ -438,7 +441,6 @@ class RemoteController:
         self.closed = False
         self.next_direction: dict[tuple[LightTarget, str], str] = {}
         self._last_tap: tuple[str, float] | None = None
-        self._pending_tap: tuple[str, dict[str, Any], asyncio.TimerHandle] | None = None
         self._gesture_scripts = {
             gesture: (
                 Script(
@@ -466,9 +468,13 @@ class RemoteController:
                 is not None
             }
             if windows:
-                if self._legacy_double_press and gesture in RODRET_DOUBLE_ACTIONS:
-                    windows.setdefault(2, self.double_press_seconds)
                 self._multi_click_windows[gesture] = windows
+        if self._legacy_double_press:
+            for gesture, action in RODRET_DOUBLE_ACTIONS.items():
+                if self._gesture_scripts.get(action) is not None:
+                    self._multi_click_windows.setdefault(gesture, {}).setdefault(
+                        2, self.double_press_seconds
+                    )
         self._native_gestures = {
             gesture
             for gesture, sequence in gesture_actions.items()
@@ -542,12 +548,15 @@ class RemoteController:
             return
 
         actions = self._actions_for(gesture)
-        self._fire_action(gesture, actions, payload)
+        if gesture not in self._multi_click_windows:
+            self._fire_action(gesture, actions, payload)
         if self._sequence_matcher is not None:
             consumed, matched = self._sequence_matcher.advance(
                 gesture, int(self.hass.loop.time() * 1000)
             )
             if consumed:
+                if gesture in self._multi_click_windows:
+                    self._fire_action(gesture, actions, payload)
                 # A sequence must never swallow the stop for an active hold.
                 if self._is_release(gesture, actions):
                     await self._async_stop_owned_holds()
@@ -710,116 +719,79 @@ class RemoteController:
         now = self.hass.loop.time()
         burst = self._click_bursts.get(gesture)
         dispatch = []
-        windows = self._multi_click_windows[gesture]
-        if burst is not None:
-            available = {
-                count: window
-                for count, window in burst.windows.items()
-                if count > len(burst.payloads) and now - burst.last_click <= window
-            }
-            if available:
-                windows = available
-            else:
-                dispatch = self._finish_clicks(gesture)
-                burst = None
+        if burst is not None and now - burst.last_click >= burst.timeout:
+            dispatch.append(self._finish_clicks(gesture))
+            burst = None
 
         if burst is None:
-            burst = self._click_bursts[gesture] = ClickBurst([], windows, now)
+            windows = self._multi_click_windows[gesture].copy()
+            burst = self._click_bursts[gesture] = ClickBurst(
+                windows, now, max(windows.values())
+            )
+
+        elapsed = now - burst.last_click
+        burst.count += 1
+        burst.payload = payload
+        burst.last_click = now
+        burst.windows = {
+            count: window
+            for count, window in burst.windows.items()
+            if count >= burst.count and elapsed < window
+        }
+        if burst.count in burst.windows:
+            burst.match = (burst.count, payload)
+        if burst.windows:
+            burst.timeout = max(burst.windows.values())
+
         if burst.timer is not None:
             burst.timer.cancel()
-        burst.payloads.append(payload)
-        burst.windows = windows
-        burst.last_click = now
-
-        remaining = [
-            window for count, window in windows.items() if count > len(burst.payloads)
-        ]
-        if remaining:
-            burst.timer = self.hass.loop.call_later(
-                max(remaining), self._multi_click_elapsed, gesture
-            )
-        else:
-            dispatch.extend(self._finish_clicks(gesture))
+        burst.timer = self.hass.loop.call_later(
+            burst.timeout, self._multi_click_elapsed, gesture
+        )
         return dispatch
 
     @callback
-    def _finish_clicks(self, gesture: str) -> list[tuple[str, dict[str, Any]]]:
+    def _finish_clicks(self, gesture: str) -> tuple[str, dict[str, Any]]:
         burst = self._click_bursts.pop(gesture)
         if burst.timer is not None:
             burst.timer.cancel()
-        count = len(burst.payloads)
-        if count in burst.windows:
+        if burst.match is not None:
+            count, payload = burst.match
             action = multi_click_gesture(gesture, count, self._legacy_double_press)
-            payload = {**burst.payloads[-1], "click_count": count}
+            payload = {**payload, "click_count": count}
             self._fire_action(action, {}, payload)
-            if self._gesture_scripts.get(action) is not None:
-                return [(action, payload)]
-        return [(gesture, payload) for payload in burst.payloads]
+            return action, payload
+
+        assert burst.payload is not None
+        self._fire_action(gesture, self._actions_for(gesture), burst.payload)
+        return gesture, burst.payload
 
     @callback
     def _multi_click_elapsed(self, gesture: str) -> None:
-        dispatch = self._finish_clicks(gesture)
-
-        async def execute() -> None:
-            for action, payload in dispatch:
-                await self._async_execute(action, payload)
-
-        self.hass.async_create_task(execute(), f"Resolve multi-click for {gesture}")
+        action, payload = self._finish_clicks(gesture)
+        self.hass.async_create_task(
+            self._async_execute(action, payload), f"Resolve multi-click for {gesture}"
+        )
 
     @callback
     def _rodret_gestures(
         self, gesture: str, payload: dict[str, Any]
     ) -> list[tuple[str, dict[str, Any]]]:
-        """Resolve double presses, delaying singles only for a custom double action."""
+        """Emit the legacy double-press event when no multi-click action is set."""
         now = self.hass.loop.time()
         previous = self._last_tap
         double_gesture = RODRET_DOUBLE_ACTIONS.get(gesture)
-        is_double = (
+        if (
             double_gesture is not None
             and previous is not None
             and previous[0] == gesture
             and now - previous[1] <= self.double_press_seconds
-        )
-        self._last_tap = (
-            (gesture, now) if double_gesture is not None and not is_double else None
-        )
-        dispatch: list[tuple[str, dict[str, Any]]] = []
-        if self._pending_tap is not None:
-            pending_gesture, pending_payload, timer = self._pending_tap
-            timer.cancel()
-            self._pending_tap = None
-            if not (is_double and pending_gesture == gesture):
-                dispatch.append((pending_gesture, pending_payload))
-
-        if is_double and double_gesture is not None:
-            self._fire_action(double_gesture, {}, payload)
-            dispatch.append((double_gesture, payload))
-            if self._gesture_scripts.get(double_gesture) is not None:
-                return dispatch
-
-        if (
-            double_gesture is not None
-            and self._gesture_scripts.get(double_gesture) is not None
         ):
-            timer = self.hass.loop.call_later(
-                self.double_press_seconds, self._tap_elapsed
-            )
-            self._pending_tap = (gesture, payload, timer)
-        else:
-            dispatch.append((gesture, payload))
-        return dispatch
-
-    @callback
-    def _tap_elapsed(self) -> None:
-        if self._pending_tap is None:
-            return
-        gesture, payload, _ = self._pending_tap
-        self._pending_tap = None
-        self._last_tap = None
-        self.hass.async_create_task(
-            self._async_execute(gesture, payload),
-            f"Resolve single tap for {self.topic}",
-        )
+            self._last_tap = None
+            self._fire_action(double_gesture, {}, payload)
+            return [(double_gesture, payload), (gesture, payload)]
+        self._last_tap = (gesture, now) if double_gesture is not None else None
+        return [(gesture, payload)]
 
     async def async_close(self, _event: Event | None = None) -> None:
         """Remove the subscription and stop movement started by this remote."""
@@ -829,9 +801,6 @@ class RemoteController:
         if self._unsubscribe is not None:
             self._unsubscribe()
             self._unsubscribe = None
-        if self._pending_tap is not None:
-            self._pending_tap[2].cancel()
-            self._pending_tap = None
         for burst in self._click_bursts.values():
             if burst.timer is not None:
                 burst.timer.cancel()

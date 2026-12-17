@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.5 · 2026-12-17
+
+### Configuration
+
+- Find gesture mapping, sequences, and multi-click settings under **Button actions**.
+- Find Zigbee2MQTT light and group discovery under **Light settings**. Save and apply reusable mappings under **Controller profiles**.
+
+### Multi-click
+
+- Each press restarts the timeout. After the last press, the highest matching click count runs once. If no count matches, the single-click action runs once.
+- For configured multi-click gestures, Home Assistant automations receive one event for the resolved gesture.
+
 ## v0.1.4 · 2026-12-12
 
 ### Gesture mapping

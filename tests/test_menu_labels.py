@@ -18,8 +18,21 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
     async def test_main_menu_labels_are_returned_with_steps(self):
         result = await self.flow.async_step_init()
         menu = result["menu_options"]
-        self.assertNotIn("button_mapper", menu)
-        self.assertEqual(menu["controller_profile"], "Controller profile")
+        self.assertEqual(
+            list(menu), ["light_settings_menu", "button_actions", "controller_profile"]
+        )
+        self.assertEqual(menu["controller_profile"], "Controller profiles")
+        entry = SimpleNamespace(options={})
+        with patch.object(type(self.flow), "config_entry", entry):
+            actions = await self.flow.async_step_button_actions()
+        self.assertEqual(
+            list(actions["menu_options"]),
+            ["edit_gesture", "gesture_sequences", "multi_click_menu"],
+        )
+        multi = await self.flow.async_step_multi_click_menu()
+        self.assertIn("multi_click", multi["menu_options"])
+        lights = await self.flow.async_step_light_settings_menu()
+        self.assertIn("discover_light", lights["menu_options"])
 
     async def test_profile_and_sequence_menus_return_labels_for_conditional_steps(self):
         entry = SimpleNamespace(data={"input_type": "matter"})
@@ -74,8 +87,8 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
         )
         self.flow._gesture = "long_press"
         with patch.object(type(self.flow), "config_entry", entry):
-            form = await self.flow.async_step_profile_action()
-            saved = await self.flow.async_step_profile_action({"action": "default"})
+            form = await self.flow.async_step_action_mode()
+            saved = await self.flow.async_step_action_mode({"mode": "default"})
         schema = form["data_schema"]
         marker, action_selector = next(iter(schema.schema.items()))
         options = {item["value"] for item in action_selector.config["options"]}

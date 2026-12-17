@@ -28,7 +28,7 @@ their selected entities.
 
 For the IKEA BILRESA dual button, holding **Button (1)** brightens and
 holding **Button (2)** dims with a default light target. To change either
-direction, open **Configure → Controller profile → Map a gesture**, select
+direction, open **Configure → Button actions → Map a gesture**, select
 that button's **Hold** gesture, and choose **Brighten continuously**,
 **Dim continuously**, or **Alternate hold direction**. Existing hold choices
 are available in the same editor. Custom actions under **Button actions**
@@ -65,14 +65,13 @@ to select a compatible configuration.
 
 ## Custom controller profiles
 
-Open **Configure → Controller profile → Map a gesture** to assign a light action
+Open **Configure → Button actions → Map a gesture** to assign a light action
 to a reported press, hold or release. The catalog includes power, brightness
 steps and holds, and turning on at minimum, 50%, or maximum brightness.
 For tunable-white lights, choose a warmer or cooler step, or set the warmest
 or coolest temperature the light supports.
-These actions use the remote's default light target. Custom
-actions under **Button actions** still take precedence for individual
-gestures. For Matter, **Name a button** adds an optional label such as
+These actions use the remote's default light target. To run a script or control other targets, choose **Custom Home Assistant
+actions** in the same editor. For Matter, **Controller profiles → Name a button** adds an optional label such as
 “Big red middle button” for use in gesture pickers.
 
 Under **Gesture sequences**, add a sequence with two or more gesture blocks.
@@ -180,18 +179,12 @@ The default profile has the following behaviour with a compatible light target.
 | Double tap ON | Emit `double_on` |
 | Double tap OFF | Emit `double_off` |
 
-Under **Configure → Button actions**, choose `double_on`
-or `double_off` to configure the corresponding double press. Under
-**Configure → Multi-click timing**, set the maximum time between taps in
-milliseconds. Leave it empty to use 350 ms. A single tap waits for that interval
-only when the button has a custom double action. A matching second tap runs
-the double action once and skips both single-tap actions. Hold and release
-actions continue to run immediately.
-
-A software double press is two identical tap messages within the configured
-window. The event
-stream still includes both raw taps and the double event even when a custom
-double action consumes the two single-tap actions.
+Under **Configure → Button actions → Map a gesture**, choose `double_on`
+or `double_off` to configure the corresponding double press. Set the default
+interval under **Button actions → Multi-click actions → Default time between
+clicks**. It defaults to 350 ms. When a button has a custom double action,
+the controller waits for that interval after the last tap and emits only the
+resolved gesture. Hold and release actions continue to run immediately.
 
 Start with the light on and near the middle of its brightness range
 when testing hold-to-dim. The light should start moving on hold and stop

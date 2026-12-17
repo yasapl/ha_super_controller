@@ -132,12 +132,9 @@
       "init": {
         "title": "Super Controller",
         "menu_options": {
-          "light_settings": "Light settings",
+          "light_settings_menu": "Light settings",
           "button_actions": "Button actions",
-          "discover_light": "Find a Zigbee2MQTT light or group",
-          "multi_click": "Multi-click timing",
-          "multi_click_actions": "Multi-click actions",
-          "controller_profile": "Controller profile"
+          "controller_profile": "Controller profiles"
         }
       },
       "button_actions_menu": {
@@ -146,7 +143,7 @@
       "action_mode": {
         "title": "Action for {gesture}",
         "data": {
-          "mode": "Behaviour"
+          "mode": "Action"
         }
       },
       "action_sequence": {
@@ -189,7 +186,7 @@
         }
       },
       "edit_gesture": {
-        "title": "Edit a gesture",
+        "title": "Map a gesture",
         "description": "Choose a gesture. An asterisk marks a saved override.",
         "data": {
           "gesture": "Gesture"
@@ -229,7 +226,7 @@
       },
       "multi_click": {
         "title": "Multi-click timing",
-        "description": "Set the default maximum time between taps for software multi-click actions. Clear the field to use {default} ms.",
+        "description": "Set the default timeout after the last click. Clear the field to use {default} ms.",
         "data": {
           "multi_click_window": "Time between taps"
         }
@@ -254,26 +251,12 @@
         "description": "Submit to remove the selected action."
       },
       "controller_profile": {
-        "title": "Controller profile",
-        "description": "Map gestures to standard actions for this controller's default light. Custom actions under Button actions take precedence over individual light mappings.",
+        "title": "Controller profiles",
+        "description": "Save or apply reusable mappings, or name the buttons on a Matter controller.",
         "menu_options": {
-          "profile_gesture": "Map a gesture",
-          "gesture_sequences": "Gesture sequences",
           "button_alias": "Name a button",
           "save_controller_profile": "Save as profile",
           "apply_controller_profile": "Apply saved profile"
-        }
-      },
-      "profile_gesture": {
-        "title": "Choose a gesture",
-        "data": {
-          "gesture": "Gesture"
-        }
-      },
-      "profile_action": {
-        "title": "Light action for {gesture}",
-        "data": {
-          "action": "Light action"
         }
       },
       "button_alias": {
@@ -348,6 +331,12 @@
           "wait_ms": "Minimum time since the preceding gesture. The first block starts immediately.",
           "within_ms": "Time allowed after the minimum wait."
         }
+      },
+      "light_settings_menu": {
+        "title": "Light settings"
+      },
+      "multi_click_menu": {
+        "title": "Multi-click actions"
       }
     },
     "error": {
@@ -364,16 +353,12 @@
       "missing_profile_input": "A button or gesture required by this profile is unavailable on this controller.",
       "duplicate_sequence_name": "A sequence already uses this name.",
       "overlapping_sequence": "This sequence can finish at the same time as another sequence with the same gestures. Use disjoint timing windows or change the gestures."
+    },
+    "abort": {
+      "controller_profile_unavailable": "This controller has no reusable model profile or editable button names."
     }
   },
   "selector": {
-    "gesture_mode": {
-      "options": {
-        "default": "Use profile default",
-        "custom": "Custom actions",
-        "disabled": "Disabled"
-      }
-    },
     "zigbee2mqtt_target_label": {
       "value": "Zigbee2MQTT light or group"
     }

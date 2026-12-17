@@ -61,30 +61,22 @@ Light settings**.
 
 ## Configure button actions
 
-Open **Settings → Devices & services → Super Controller → Configure → Button
-actions**. Choose a gesture, then select how it should behave. If your entry
-already uses shared hold targets, choose **Edit a gesture** to open the editor.
+Open **Configure → Button actions → Map a gesture**, select a gesture, and
+choose a standard light action, **Custom Home Assistant actions**, or **Do
+nothing**. **Use built-in action** restores the controller's default mapping.
 
-| Option | Behaviour |
-| --- | --- |
-| Use profile default | Restore the built-in mapping. |
-| Custom actions | Build a sequence in Home Assistant's action editor, including scenes, scripts, conditions, and delays. |
-| Disabled | Skip the gesture's built-in action. Controller events still fire, and releasing an active native hold still stops it. |
-
-Open **Configure → Multi-click actions** to choose a gesture, a click count of
-two or more, and an optional maximum interval between consecutive clicks.
-Attach actions using the same editor as **Button actions**. A blank interval
-uses the controller's **Multi-click timing** setting, which defaults to 350 ms.
-
-You can define multiple counts for the same gesture. A shorter count waits
-while a configured longer count is still possible. If the count matches no
-action, the clicks run individually. Gestures reported by the remote, such
-as its own triple-click, stay available in **Button actions**.
+Open **Button actions → Multi-click actions** to configure repeated presses.
+Each binding can use its own interval or the default **Time between clicks**
+of 350 ms. For a gesture with a configured binding, each click restarts the
+wait. When the wait expires, Super Controller runs the highest matching click
+count once or runs the single-click action once if no count matched. Gestures
+the remote reports directly, such as a native triple-click, can be mapped
+directly.
 
 For sequences that combine different buttons, holds or timing windows, use
-**Configure → Controller profile → Gesture sequences**. The same profile can
-store light action mappings and be reused with another remote of the same
-model. See the [controller profile guide](docs/controllers.md#custom-controller-profiles).
+**Button actions → Gesture sequences**. Use **Controller profiles** to save
+and reuse standard mappings and sequences on remotes of the same model.
+See the [controller profile guide](docs/controllers.md#custom-controller-profiles).
 
 ## Assign actions to a gesture
 
@@ -92,7 +84,7 @@ A controller with a default light target uses its profile mappings as soon as
 setup is complete. Use **Button actions** when you want to change a gesture or
 control different targets.
 
-Choose a gesture, select **Custom actions**, then add actions to the sequence.
+Choose a gesture, select **Custom Home Assistant actions**, then add actions to the sequence.
 
 | Editor option | What you can configure |
 | --- | --- |
@@ -116,7 +108,9 @@ can still edit or clear them under **Button actions → Existing hold targets**.
 
 ## Controller events
 
-Supported gestures emit `super_controller_action`. Event data includes the
+Supported gestures emit `super_controller_action`. For a configured software
+multi-click gesture, the event is emitted once when the click count resolves.
+Event data includes the
 controller's `model`, MQTT `topic`, config `entry_id`, raw `action`,
 `mappings` by target type, and source `payload`. Entity inputs also include
 `entity_id` and `input_type` (`matter` or `entity`). ZHA inputs include

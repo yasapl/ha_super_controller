@@ -619,12 +619,9 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Show the options menu."""
         # A frontend with cached translations can still display these labels.
         menu_options = {
-            "light_settings": "Light settings",
-            "discover_light": "Find a Zigbee2MQTT light or group",
+            "light_settings_menu": "Light settings",
             "button_actions": "Button actions",
-            "controller_profile": "Controller profile",
-            "multi_click_actions": "Multi-click actions",
-            "multi_click": "Multi-click timing",
+            "controller_profile": "Controller profiles",
         }
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
@@ -632,10 +629,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit a controller's reusable action map."""
-        menu = {
-            "profile_gesture": "Map a gesture",
-            "gesture_sequences": "Gesture sequences",
-        }
+        menu = {}
         data = self.config_entry.data
         if data.get(CONF_INPUT_TYPE) == INPUT_MATTER:
             menu["button_alias"] = "Name a button"
@@ -645,65 +639,41 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 "profiles"
             ):
                 menu["apply_controller_profile"] = "Apply saved profile"
+        if not menu:
+            return self.async_abort(reason="controller_profile_unavailable")
         return self.async_show_menu(step_id="controller_profile", menu_options=menu)
 
-    async def async_step_profile_gesture(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Select an input gesture for a standard light action."""
-        if user_input is not None:
-            self._gesture = user_input["gesture"]
-            return await self.async_step_profile_action()
-        choices = self._gesture_choices((await self._async_input_profile()).gestures)
-        return self.async_show_form(
-            step_id="profile_gesture",
-            data_schema=_forms.Schema(
-                {_forms.Required("gesture"): _topic_picker(choices)}
-            ),
-        )
-
-    async def async_step_profile_action(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Set, unset or disable the gesture's standard action."""
+    def _profile_action_options(self) -> dict[str, Any]:
+        """Make existing Matter hold directions editable as gesture mappings."""
         options = dict(self.config_entry.options)
-        actions = dict(options.get(CONF_LIGHT_ACTION_MAP, {}))
         legacy_directions = options.pop(CONF_MATTER_HOLD_DIRECTIONS, {})
         if legacy_directions and (
             source := EntityInput.from_data(self.config_entry.data)
         ):
-            actions = source.legacy_hold_actions(legacy_directions) | actions
-        if user_input is not None:
-            action = user_input["action"]
-            if action == "default":
-                actions.pop(self._gesture, None)
+            options[CONF_LIGHT_ACTION_MAP] = source.legacy_hold_actions(
+                legacy_directions
+            ) | options.get(CONF_LIGHT_ACTION_MAP, {})
+        return options
+
+    def _save_light_action(self, action: str) -> ConfigFlowResult:
+        """Save the standard action and replace any custom action for the gesture."""
+        options = self._profile_action_options()
+        actions = dict(options.get(CONF_LIGHT_ACTION_MAP, {}))
+        overrides = dict(options.get(CONF_GESTURE_ACTIONS, {}))
+        overrides.pop(self._gesture, None)
+        if action == "default":
+            actions.pop(self._gesture, None)
+        else:
+            actions[self._gesture] = action
+        for key, mapping in (
+            (CONF_LIGHT_ACTION_MAP, actions),
+            (CONF_GESTURE_ACTIONS, overrides),
+        ):
+            if mapping:
+                options[key] = mapping
             else:
-                actions[self._gesture] = None if action == "disabled" else action
-            return self.async_create_entry(
-                title="", data={**options, CONF_LIGHT_ACTION_MAP: actions}
-            )
-        current = actions.get(self._gesture, "default")
-        return self.async_show_form(
-            step_id="profile_action",
-            description_placeholders={
-                "gesture": self._gesture_choices(frozenset({self._gesture}))[
-                    self._gesture
-                ],
-            },
-            data_schema=_forms.Schema(
-                {
-                    _forms.Required(
-                        "action", default=current or "disabled"
-                    ): _topic_picker(
-                        {
-                            **STANDARD_LIGHT_ACTIONS,
-                            "default": "Use built-in action",
-                            "disabled": "Do nothing",
-                        }
-                    ),
-                }
-            ),
-        )
+                options.pop(key, None)
+        return self.async_create_entry(title="", data=options)
 
     async def async_step_button_alias(
         self, user_input: dict[str, Any] | None = None
@@ -1067,6 +1037,18 @@ class SuperControllerOptions(OptionsFlowWithReload):
             and data.get(CONF_PROFILE, DEFAULT_PROFILE) == DEFAULT_PROFILE
         )
 
+    async def async_step_multi_click_menu(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Group multi-click bindings and their default timeout."""
+        return self.async_show_menu(
+            step_id="multi_click_menu",
+            menu_options={
+                "multi_click_actions": "Add or edit multi-click actions",
+                "multi_click": "Default time between clicks",
+            },
+        )
+
     async def async_step_multi_click(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -1357,6 +1339,18 @@ class SuperControllerOptions(OptionsFlowWithReload):
             errors=errors,
         )
 
+    async def async_step_light_settings_menu(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Keep light discovery next to the target settings."""
+        return self.async_show_menu(
+            step_id="light_settings_menu",
+            menu_options={
+                "light_settings": "Target and dimming settings",
+                "discover_light": "Find a Zigbee2MQTT light or group",
+            },
+        )
+
     async def async_step_light_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -1414,17 +1408,16 @@ class SuperControllerOptions(OptionsFlowWithReload):
     async def async_step_button_actions(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show the menu for individual gestures and shared hold targets."""
+        """Group individual gestures, sequences and multi-click actions."""
+        menu = {
+            "edit_gesture": "Map a gesture",
+            "gesture_sequences": "Gesture sequences",
+            "multi_click_menu": "Multi-click actions",
+        }
         options = self.config_entry.options
         if options.get(CONF_HOLD_MATTER_LIGHTS) or options.get(CONF_HOLD_Z2M_TOPICS):
-            return self.async_show_menu(
-                step_id="button_actions_menu",
-                menu_options={
-                    "edit_gesture": "Edit a gesture",
-                    "hold_targets": "Existing hold targets",
-                },
-            )
-        return await self.async_step_edit_gesture()
+            menu["hold_targets"] = "Existing hold targets"
+        return self.async_show_menu(step_id="button_actions_menu", menu_options=menu)
 
     async def async_step_edit_gesture(
         self, user_input: dict[str, Any] | None = None
@@ -1439,7 +1432,10 @@ class SuperControllerOptions(OptionsFlowWithReload):
             self._gesture = user_input["gesture"]
             return await self.async_step_action_mode()
 
-        overrides = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {})
+        options = self._profile_action_options()
+        overrides = options.get(CONF_LIGHT_ACTION_MAP, {}) | options.get(
+            CONF_GESTURE_ACTIONS, {}
+        )
         return self.async_show_form(
             step_id="edit_gesture",
             data_schema=_forms.Schema(
@@ -1513,8 +1509,13 @@ class SuperControllerOptions(OptionsFlowWithReload):
     async def async_step_action_mode(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the profile default, a custom sequence, or disabled."""
-        overrides = self.config_entry.options.get(CONF_GESTURE_ACTIONS, {})
+        """Choose one action for the selected gesture."""
+        options = self._profile_action_options()
+        overrides = options.get(CONF_GESTURE_ACTIONS, {})
+        legacy_double = (
+            self._has_legacy_double_press()
+            and self._gesture in RODRET_DOUBLE_ACTIONS.values()
+        )
         if user_input is not None:
             mode = user_input["mode"]
             if mode == "custom":
@@ -1524,23 +1525,32 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 return await self.async_step_compose_actions()
             if mode == "disabled":
                 return self._save_action(None)
-            return self._save_action(None, use_default=True)
+            if legacy_double:
+                return self._save_action(None, use_default=True)
+            return self._save_light_action(mode)
 
-        current = "default"
+        current = options.get(CONF_LIGHT_ACTION_MAP, {}).get(self._gesture, "default")
         if self._gesture in overrides:
             current = "disabled" if overrides[self._gesture] is None else "custom"
+        choices = {
+            "default": "Use built-in action",
+            "custom": "Custom Home Assistant actions",
+        }
+        if not legacy_double:
+            choices.update(STANDARD_LIGHT_ACTIONS)
+        choices["disabled"] = "Do nothing"
         return self.async_show_form(
             step_id="action_mode",
-            description_placeholders={"gesture": self._gesture},
+            description_placeholders={
+                "gesture": self._gesture_choices(frozenset({self._gesture}))[
+                    self._gesture
+                ],
+            },
             data_schema=_forms.Schema(
                 {
-                    _forms.Required("mode", default=current): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=["default", "custom", "disabled"],
-                            translation_key="gesture_mode",
-                            mode=selector.SelectSelectorMode.LIST,
-                        )
-                    )
+                    _forms.Required(
+                        "mode", default=current or "disabled"
+                    ): _topic_picker(choices)
                 }
             ),
         )
