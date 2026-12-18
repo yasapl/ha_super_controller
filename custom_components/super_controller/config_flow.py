@@ -32,6 +32,7 @@ from .const import (
     CONF_INPUT_TYPE,
     CONF_LIGHT,
     CONF_LIGHT_ACTION_MAP,
+    CONF_LIGHT_PRESETS,
     CONF_MATTER_HOLD_DIRECTIONS,
     CONF_MAX_HOLD,
     CONF_MULTI_CLICK_ACTIONS,
@@ -41,6 +42,7 @@ from .const import (
     CONF_TOPIC,
     CONF_Z2M_BASE_TOPIC,
     CONF_Z2M_LIGHT_TOPIC,
+    CONF_Z2M_TARGET_BASE_TOPIC,
     DEFAULT_MAX_HOLD,
     DEFAULT_MULTI_CLICK_WINDOW,
     DEFAULT_RATE,
@@ -59,6 +61,7 @@ from .entity_input import (
     matter_gesture_name,
 )
 from .gesture_sequence import GestureSequence, sequences_conflict
+from .light_presets import DEFAULT_LIGHT_PRESETS, PRESET_DIRECTIONS, LightPreset
 from .profiles import DEFAULT_PROFILE, ControllerProfile, load_profiles
 from .saved_profiles import (
     SavedProfiles,
@@ -606,7 +609,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
     _gesture: str
     _mapped_button: str
     _draft_actions: list[dict[str, Any]]
-    _discovered_targets: dict[str, str]
+    _light_discovery_base: str | None = None
     _multi_click_binding: tuple[str, int, int | None] | None = None
     _original_multi_click: tuple[str, int] | None = None
     _sequence_draft: GestureSequence
@@ -619,7 +622,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         """Show the options menu."""
         # A frontend with cached translations can still display these labels.
         menu_options = {
-            "light_settings_menu": "Light settings",
+            "light_settings": "Light settings",
             "button_actions": "Button actions",
             "controller_profile": "Controller profiles",
         }
@@ -629,7 +632,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit a controller's reusable action map."""
-        menu = {}
+        menu = {"light_presets": "Light presets"}
         data = self.config_entry.data
         if data.get(CONF_INPUT_TYPE) == INPUT_MATTER:
             menu["button_alias"] = "Name a button"
@@ -639,9 +642,148 @@ class SuperControllerOptions(OptionsFlowWithReload):
                 "profiles"
             ):
                 menu["apply_controller_profile"] = "Apply saved profile"
-        if not menu:
-            return self.async_abort(reason="controller_profile_unavailable")
         return self.async_show_menu(step_id="controller_profile", menu_options=menu)
+
+    def _current_light_presets(self) -> list[LightPreset]:
+        return list(
+            self.config_entry.options.get(CONF_LIGHT_PRESETS, DEFAULT_LIGHT_PRESETS)
+        )
+
+    async def async_step_light_presets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage the ordered preset list and its reusable copies."""
+        menu = {
+            "edit_light_presets": "Edit preset list",
+            "save_light_presets": "Save list for reuse",
+        }
+        if await SavedProfiles.for_hass(self.hass).async_preset_lists():
+            menu["apply_light_presets"] = "Use a saved list"
+        if CONF_LIGHT_PRESETS in self.config_entry.options:
+            menu["reset_light_presets"] = "Restore default list"
+        return self.async_show_menu(step_id="light_presets", menu_options=menu)
+
+    async def async_step_edit_light_presets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit white and RGB steps in the order they should run."""
+        presets = self._current_light_presets()
+        errors = {}
+        if user_input is not None:
+            presets = user_input["presets"]
+            if not presets or any(
+                not preset["name"].strip() or ("kelvin" in preset) == ("rgb" in preset)
+                for preset in presets
+            ):
+                errors["presets"] = "invalid_light_preset"
+            else:
+                presets = [
+                    {"name": preset["name"].strip(), "kelvin": int(preset["kelvin"])}
+                    if "kelvin" in preset
+                    else {
+                        "name": preset["name"].strip(),
+                        "rgb": list(map(int, preset["rgb"])),
+                    }
+                    for preset in presets
+                ]
+                return self.async_create_entry(
+                    title="",
+                    data={**self.config_entry.options, CONF_LIGHT_PRESETS: presets},
+                )
+
+        fields = {
+            "name": {
+                "selector": selector.TextSelector(),
+                "required": True,
+                "label": "Name",
+            },
+            "kelvin": {
+                "selector": selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1000, max=10000, step=1, mode="box", unit_of_measurement="K"
+                    )
+                ),
+                "label": "White temperature",
+            },
+            "rgb": {"selector": selector.ColorRGBSelector(), "label": "Colour"},
+        }
+        return self.async_show_form(
+            step_id="edit_light_presets",
+            data_schema=self.add_suggested_values_to_schema(
+                _forms.Schema(
+                    {
+                        _forms.Required("presets"): selector.ObjectSelector(
+                            selector.ObjectSelectorConfig(
+                                fields=fields, multiple=True, label_field="name"
+                            )
+                        ),
+                    }
+                ),
+                {"presets": presets},
+            ),
+            errors=errors,
+        )
+
+    async def async_step_save_light_presets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save the current list under a reusable name."""
+        errors = {}
+        if user_input is not None:
+            name = user_input["name"].strip()
+            if name:
+                await SavedProfiles.for_hass(self.hass).async_save_preset_list(
+                    name, self._current_light_presets()
+                )
+                return self.async_create_entry(
+                    title="", data=dict(self.config_entry.options)
+                )
+            errors["name"] = "empty_profile_name"
+        return self.async_show_form(
+            step_id="save_light_presets",
+            data_schema=_forms.Schema(
+                {_forms.Required("name"): selector.TextSelector()}
+            ),
+            errors=errors,
+        )
+
+    async def async_step_apply_light_presets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Copy a named list to the current controller."""
+        lists = await SavedProfiles.for_hass(self.hass).async_preset_lists()
+        if user_input is not None:
+            return self.async_create_entry(
+                title="",
+                data={
+                    **self.config_entry.options,
+                    CONF_LIGHT_PRESETS: lists[user_input["name"]],
+                },
+            )
+        return self.async_show_form(
+            step_id="apply_light_presets",
+            data_schema=_forms.Schema(
+                {_forms.Required("name"): _topic_picker({name: name for name in lists})}
+            ),
+        )
+
+    async def async_step_reset_light_presets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Restore the built-in list for this controller."""
+        options = dict(self.config_entry.options)
+        options.pop(CONF_LIGHT_PRESETS, None)
+        return self.async_create_entry(title="", data=options)
+
+    def _standard_light_actions(self, current: str | None = None) -> dict[str, str]:
+        settings = self.config_entry.data | self.config_entry.options
+        if not settings.get(CONF_Z2M_LIGHT_TOPIC):
+            return STANDARD_LIGHT_ACTIONS
+        return {
+            action: label
+            for action, label in STANDARD_LIGHT_ACTIONS.items()
+            if action not in PRESET_DIRECTIONS or action == current
+        }
 
     def _profile_action_options(self) -> dict[str, Any]:
         """Make existing Matter hold directions editable as gesture mappings."""
@@ -733,7 +875,10 @@ class SuperControllerOptions(OptionsFlowWithReload):
         if user_input is not None:
             profile = await self._async_input_profile()
             portable = translate(
-                self.config_entry.options,
+                {
+                    **self.config_entry.options,
+                    CONF_LIGHT_PRESETS: self._current_light_presets(),
+                },
                 gesture_keys(self.hass, data, profile),
                 button_keys(self.hass, data),
             )
@@ -850,7 +995,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
                     {
                         _forms.Required("name"): selector.TextSelector(),
                         _forms.Required("action"): _topic_picker(
-                            STANDARD_LIGHT_ACTIONS
+                            self._standard_light_actions(self._sequence_draft["action"])
                         ),
                     }
                 ),
@@ -1270,119 +1415,57 @@ class SuperControllerOptions(OptionsFlowWithReload):
             errors=errors,
         )
 
-    async def async_step_discover_light(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Read a bridge catalog for a new native light target."""
-        base = self._controller_base_topic()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            base = user_input[CONF_Z2M_BASE_TOPIC].strip().rstrip("/")
-            if valid_base_topic(base):
-                catalog = await async_discover(self.hass, base, {})
-                if catalog.targets:
-                    self._discovered_targets = catalog.targets
-                    return await self.async_step_discovered_light()
-                return self.async_show_menu(
-                    step_id="discovery_unavailable",
-                    menu_options={
-                        "discover_light": "Try another base topic",
-                        "light_settings": "Enter a target manually",
-                    },
-                )
-            errors[CONF_Z2M_BASE_TOPIC] = "invalid_base_topic"
-
-        return self.async_show_form(
-            step_id="discover_light",
-            data_schema=_base_topic_schema(base),
-            errors=errors,
-        )
-
-    async def async_step_discovered_light(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Save the discovered target while keeping the other controller options."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            user_input = _z2m_target_input(user_input)
-            errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
-            if not errors:
-                return self.async_create_entry(
-                    title="",
-                    data={
-                        **self.config_entry.options,
-                        CONF_LIGHT: None,
-                        CONF_HA_LIGHT: None,
-                        CONF_Z2M_LIGHT_TOPIC: user_input[CONF_Z2M_LIGHT_TOPIC],
-                    },
-                )
-
-        current = (self.config_entry.data | self.config_entry.options).get(
-            CONF_Z2M_LIGHT_TOPIC
-        )
-        schema = _forms.Schema(
-            {
-                _forms.Required(CONF_Z2M_LIGHT_TOPIC): _topic_picker(
-                    self._discovered_targets
-                )
-            }
-        )
-        return _show_z2m_target_form(
-            self,
-            step_id="discovered_light",
-            data_schema=self.add_suggested_values_to_schema(
-                schema,
-                {CONF_Z2M_LIGHT_TOPIC: current}
-                if current in self._discovered_targets
-                else None,
-            ),
-            errors=errors,
-        )
-
-    async def async_step_light_settings_menu(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Keep light discovery next to the target settings."""
-        return self.async_show_menu(
-            step_id="light_settings_menu",
-            menu_options={
-                "light_settings": "Target and dimming settings",
-                "discover_light": "Find a Zigbee2MQTT light or group",
-            },
-        )
-
     async def async_step_light_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Update light settings while preserving gesture mappings."""
+        """Discover and save light targets on the same form."""
+        entry = self.config_entry
+        default_base = self._controller_base_topic()
+        saved_base = entry.options.get(CONF_Z2M_TARGET_BASE_TOPIC) or default_base
+        base = self._light_discovery_base or saved_base
         errors: dict[str, str] = {}
-        if user_input is not None:
-            user_input = _z2m_target_input(user_input)
-            errors = _target_errors(user_input, self.config_entry.data.get(CONF_TOPIC))
-            if not errors:
-                options = {
-                    **self.config_entry.options,
-                    CONF_LIGHT: None,
-                    CONF_HA_LIGHT: None,
-                    **user_input,
-                    CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(user_input),
-                }
-                return self.async_create_entry(title="", data=options)
+        values = entry.data | entry.options
 
-        values = (
-            user_input
-            if user_input is not None
-            else self.config_entry.data | self.config_entry.options
-        )
+        if user_input is not None:
+            values = _z2m_target_input(user_input)
+            requested_base = (
+                (values.get(CONF_Z2M_TARGET_BASE_TOPIC) or "").strip().rstrip("/")
+            )
+            requested_base = requested_base or default_base
+            if not valid_base_topic(requested_base):
+                errors[CONF_Z2M_TARGET_BASE_TOPIC] = "invalid_base_topic"
+            elif requested_base != base:
+                # A changed base refreshes the picker before saving the form.
+                base = requested_base
+            else:
+                errors = _target_errors(values, entry.data.get(CONF_TOPIC))
+                if not errors:
+                    options = {
+                        **entry.options,
+                        CONF_LIGHT: None,
+                        CONF_HA_LIGHT: None,
+                        **values,
+                        CONF_Z2M_LIGHT_TOPIC: _z2m_command_topic(values),
+                    }
+                    if base == default_base:
+                        options.pop(CONF_Z2M_TARGET_BASE_TOPIC, None)
+                    else:
+                        options[CONF_Z2M_TARGET_BASE_TOPIC] = base
+                    return self.async_create_entry(title="", data=options)
+
+        self._light_discovery_base = base
+        if CONF_Z2M_TARGET_BASE_TOPIC not in errors:
+            values[CONF_Z2M_TARGET_BASE_TOPIC] = base
         current_topic = values.get(CONF_Z2M_LIGHT_TOPIC)
         choices = await self._async_target_choices(
-            [current_topic] if current_topic else []
+            [current_topic] if current_topic else [], base=base
         )
         schema = _forms.Schema(
             {
                 _forms.Optional(CONF_LIGHT): _matter_light,
                 _forms.Optional(CONF_HA_LIGHT): _ha_light,
                 _forms.Optional(CONF_Z2M_LIGHT_TOPIC): _z2m_target_picker(choices),
+                _forms.Optional(CONF_Z2M_TARGET_BASE_TOPIC): selector.TextSelector(),
                 _forms.Required(
                     CONF_RATE, default=DEFAULT_RATE
                 ): selector.NumberSelector(
@@ -1537,7 +1620,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
             "custom": "Custom Home Assistant actions",
         }
         if not legacy_double:
-            choices.update(STANDARD_LIGHT_ACTIONS)
+            choices.update(self._standard_light_actions(current))
         choices["disabled"] = "Do nothing"
         return self.async_show_form(
             step_id="action_mode",
@@ -1581,8 +1664,14 @@ class SuperControllerOptions(OptionsFlowWithReload):
             },
         )
 
-    async def _async_target_choices(self, selected: list[str]) -> dict[str, str]:
-        base = self._controller_base_topic()
+    async def _async_target_choices(
+        self, selected: list[str], *, base: str | None = None
+    ) -> dict[str, str]:
+        base = (
+            base
+            or self.config_entry.options.get(CONF_Z2M_TARGET_BASE_TOPIC)
+            or self._controller_base_topic()
+        )
         choices = (
             (await async_discover(self.hass, base, {})).targets
             if valid_base_topic(base)

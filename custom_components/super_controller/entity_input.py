@@ -43,22 +43,22 @@ MATTER_DIRECTIONS = {"up": "Brighten", "down": "Dim", "toggle": "Alternate direc
 _BILRESA_DUAL_BUTTON_HOLDS = {"1": "up", "2": "down"}
 
 
-def matter_hold_direction(hass: HomeAssistant, entity_id: str) -> str:
-    """Get the default hold direction from a known Matter button profile."""
+def _bilresa_button_direction(hass: HomeAssistant, entity_id: str) -> str | None:
+    """Get the direction associated with a BILRESA dual button endpoint."""
     entity = er.async_get(hass).async_get(entity_id)
     if entity is None or entity.platform != INPUT_MATTER or not entity.device_id:
-        return "toggle"
+        return None
     device = dr.async_get(hass).async_get(entity.device_id)
     if device is None or not (device.model or "").casefold().startswith(
         "bilresa dual button"
     ):
-        return "toggle"
+        return None
 
     # HA's Matter event unique ID ends in endpoint, discovery key, cluster, attribute.
     parts = entity.unique_id.rsplit("-", 4)
     if len(parts) == 5 and parts[2] == "GenericSwitch":
-        return _BILRESA_DUAL_BUTTON_HOLDS.get(parts[1], "toggle")
-    return "toggle"
+        return _BILRESA_DUAL_BUTTON_HOLDS.get(parts[1])
+    return None
 
 
 def matter_gesture_name(gesture: str) -> str:
@@ -133,6 +133,11 @@ class EntityInput:
                 if {"short_release", "long_press"}.issubset(gestures)
                 else "initial_press"
             )
+            button_direction = (
+                _bilresa_button_direction(hass, entity_id)
+                if self.kind == INPUT_MATTER
+                else None
+            )
             for gesture in gestures:
                 action = defaults.get(gesture)
                 if self.kind == INPUT_MATTER:
@@ -141,8 +146,14 @@ class EntityInput:
                     elif gesture in MATTER_HOLD_GESTURES:
                         direction = (hold_directions or {}).get(entity_id)
                         if direction not in MATTER_DIRECTIONS:
-                            direction = matter_hold_direction(hass, entity_id)
+                            direction = button_direction or "toggle"
                         action = f"hold_brightness_{direction}"
+                    elif gesture == "multi_press_2" and button_direction is not None:
+                        action = (
+                            "next_light_preset"
+                            if button_direction == "up"
+                            else "previous_light_preset"
+                        )
                 mappings[self.gesture_key(entity_id, gesture)] = action
         return ControllerProfile(self.kind, {"Light": mappings})
 

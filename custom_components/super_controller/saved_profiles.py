@@ -17,6 +17,7 @@ from .const import (
     CONF_GESTURE_SEQUENCES,
     CONF_INPUT_TYPE,
     CONF_LIGHT_ACTION_MAP,
+    CONF_LIGHT_PRESETS,
     CONF_MATTER_HOLD_DIRECTIONS,
     CONF_PROFILE,
     DOMAIN,
@@ -24,8 +25,10 @@ from .const import (
     INPUT_MATTER,
 )
 from .entity_input import EntityInput
+from .light_presets import LightPreset
 from .profiles import DEFAULT_PROFILE, ControllerProfile
 
+_PRESET_LISTS = "light_preset_lists"
 _STORAGE_KEY = f"{DOMAIN}.controller_profiles"
 type ProfileData = dict[str, Any]
 
@@ -92,6 +95,11 @@ def translate(
     """Translate a whole profile, or reject it if a mapped input is missing."""
     try:
         return {
+            **(
+                {CONF_LIGHT_PRESETS: settings[CONF_LIGHT_PRESETS]}
+                if CONF_LIGHT_PRESETS in settings
+                else {}
+            ),
             CONF_LIGHT_ACTION_MAP: {
                 gestures[gesture]: action
                 for gesture, action in settings.get(CONF_LIGHT_ACTION_MAP, {}).items()
@@ -136,6 +144,19 @@ class SavedProfiles:
 
     async def async_read(self, model: str) -> ProfileData:
         return (await self._store.async_load() or {}).get(model, {})
+
+    async def async_preset_lists(self) -> dict[str, list[LightPreset]]:
+        """Load named preset lists shared across controller models."""
+        return (await self._store.async_load() or {}).get(_PRESET_LISTS, {})
+
+    async def async_save_preset_list(
+        self, name: str, presets: list[LightPreset]
+    ) -> None:
+        """Save a reusable snapshot without editing other controllers."""
+        async with self._lock:
+            data = await self._store.async_load() or {}
+            lists = {**data.get(_PRESET_LISTS, {}), name: presets}
+            await self._store.async_save({**data, _PRESET_LISTS: lists})
 
     async def async_save(
         self, model: str, name: str, profile: ProfileData, *, default: bool

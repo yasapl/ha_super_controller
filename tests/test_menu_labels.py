@@ -19,7 +19,7 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
         result = await self.flow.async_step_init()
         menu = result["menu_options"]
         self.assertEqual(
-            list(menu), ["light_settings_menu", "button_actions", "controller_profile"]
+            list(menu), ["light_settings", "button_actions", "controller_profile"]
         )
         self.assertEqual(menu["controller_profile"], "Controller profiles")
         entry = SimpleNamespace(options={})
@@ -31,8 +31,6 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
         )
         multi = await self.flow.async_step_multi_click_menu()
         self.assertIn("multi_click", multi["menu_options"])
-        lights = await self.flow.async_step_light_settings_menu()
-        self.assertIn("discover_light", lights["menu_options"])
 
     async def test_profile_and_sequence_menus_return_labels_for_conditional_steps(self):
         entry = SimpleNamespace(data={"input_type": "matter"})
@@ -100,3 +98,52 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
             saved["data"]["light_action_map"],
             {"multi_press_1": "on", "long_press_start": "hold_brightness_down"},
         )
+
+    async def test_light_settings_refreshes_discovery_in_place(self):
+        entry = SimpleNamespace(
+            data={"topic": "zigbee2mqtt/remote"},
+            options={"ha_light": "light.current", "rate": 50, "max_hold": 10},
+        )
+        with (
+            patch.object(type(self.flow), "config_entry", entry),
+            patch.object(config_flow, "async_discover") as discover,
+        ):
+            discover.side_effect = [
+                SimpleNamespace(targets={"zigbee2mqtt/First": "First"}),
+                SimpleNamespace(targets={"second_bridge/Second": "Second"}),
+            ]
+            form = await self.flow.async_step_light_settings()
+            self.assertEqual(form["step_id"], "light_settings")
+            refreshed = await self.flow.async_step_light_settings(
+                {
+                    "ha_light": "light.current",
+                    "rate": 40,
+                    "max_hold": 10,
+                    "z2m_target_base_topic": "second_bridge",
+                }
+            )
+            self.assertEqual(refreshed["step_id"], "light_settings")
+            self.assertEqual(discover.await_args.args[1], "second_bridge")
+            fields = {
+                marker.schema: (marker, selector)
+                for marker, selector in refreshed["data_schema"].schema.items()
+            }
+            self.assertEqual(
+                fields["ha_light"][0].description["suggested_value"], "light.current"
+            )
+            self.assertIn(
+                {"value": "second_bridge/Second", "label": "Second"},
+                fields["z2m_light_topic"][1].config["options"],
+            )
+            saved = await self.flow.async_step_light_settings(
+                {
+                    "z2m_light_topic": "second_bridge/Second",
+                    "rate": 40,
+                    "max_hold": 10,
+                    "z2m_target_base_topic": "second_bridge",
+                }
+            )
+        self.assertIsNone(saved["data"]["ha_light"])
+        self.assertEqual(saved["data"]["z2m_light_topic"], "second_bridge/Second/set")
+        self.assertEqual(saved["data"]["z2m_target_base_topic"], "second_bridge")
+        self.assertEqual(saved["data"]["rate"], 40)

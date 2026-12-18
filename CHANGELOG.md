@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.6 · 2026-12-18
+
+### Light presets
+
+- Edit, reorder, and save white-temperature and colour presets for reuse across controllers.
+- Double-press BILRESA Button 1 for the next preset or Button 2 for the previous one. Colour lights cycle through whites and colours.
+
+### Configuration
+
+- **Light settings** opens directly to the target picker. Browse a different Zigbee2MQTT base topic from the same form.
+
 ## v0.1.5 · 2026-12-17
 
 ### Configuration

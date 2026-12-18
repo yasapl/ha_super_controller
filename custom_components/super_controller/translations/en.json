@@ -118,21 +118,23 @@
           "rate": "Movement rate",
           "max_hold": "Maximum hold time in seconds",
           "ha_light": "Home Assistant light",
-          "z2m_light_topic": "Light, group, or MQTT topic"
+          "z2m_light_topic": "Light, group, or MQTT topic",
+          "z2m_target_base_topic": "Zigbee2MQTT base topic"
         },
         "data_description": {
           "rate": "Brightness level units per second, or mireds per second for Zigbee2MQTT colour-temperature movement.",
           "max_hold": "Stops dimming if the release event is missed.",
           "light": "Use native movement with Matter Level Control.",
           "ha_light": "Use Home Assistant light actions. Hold dimming uses brightness steps on dimmable lights.",
-          "z2m_light_topic": "Select a discovered light or group, or enter its MQTT topic."
+          "z2m_light_topic": "Select a discovered light or group, or enter its MQTT topic.",
+          "z2m_target_base_topic": "Change this topic and submit to refresh the target list. Then select a target and submit to save. Clear the field to use the controller’s usual base topic."
         },
         "description": "Choose one default light target, or leave all targets blank to use button actions only."
       },
       "init": {
         "title": "Super Controller",
         "menu_options": {
-          "light_settings_menu": "Light settings",
+          "light_settings": "Light settings",
           "button_actions": "Button actions",
           "controller_profile": "Controller profiles"
         }
@@ -152,27 +154,6 @@
           "sequence": "Actions"
         },
         "description": "Add, edit, or reorder actions, then save them from the actions menu."
-      },
-      "discover_light": {
-        "title": "Find a Zigbee2MQTT light or group",
-        "description": "Enter your Zigbee2MQTT base topic. The default is zigbee2mqtt.",
-        "data": {
-          "z2m_base_topic": "MQTT base topic"
-        }
-      },
-      "discovered_light": {
-        "title": "Choose a Zigbee2MQTT light or group",
-        "data": {
-          "z2m_light_topic": "Select a light or group"
-        }
-      },
-      "discovery_unavailable": {
-        "title": "No lights or groups found",
-        "description": "Check the base topic and MQTT connection, or enter the target topic manually.",
-        "menu_options": {
-          "discover_light": "Try another base topic",
-          "light_settings": "Enter a target manually"
-        }
       },
       "hold_targets": {
         "title": "Hold targets",
@@ -252,11 +233,12 @@
       },
       "controller_profile": {
         "title": "Controller profiles",
-        "description": "Save or apply reusable mappings, or name the buttons on a Matter controller.",
+        "description": "Manage light presets, name Matter buttons, or save and apply reusable mappings.",
         "menu_options": {
           "button_alias": "Name a button",
           "save_controller_profile": "Save as profile",
-          "apply_controller_profile": "Apply saved profile"
+          "apply_controller_profile": "Apply saved profile",
+          "light_presets": "Light presets"
         }
       },
       "button_alias": {
@@ -332,11 +314,32 @@
           "within_ms": "Time allowed after the minimum wait."
         }
       },
-      "light_settings_menu": {
-        "title": "Light settings"
-      },
       "multi_click_menu": {
         "title": "Multi-click actions"
+      },
+      "light_presets": {
+        "title": "Light presets"
+      },
+      "edit_light_presets": {
+        "title": "Edit light presets",
+        "description": "Add and reorder presets. For each preset, enter a white temperature or pick a colour.",
+        "data": {
+          "presets": "Preset list"
+        }
+      },
+      "save_light_presets": {
+        "title": "Save a preset list",
+        "description": "Save a copy for reuse on other controllers. Using an existing name replaces that saved copy.",
+        "data": {
+          "name": "List name"
+        }
+      },
+      "apply_light_presets": {
+        "title": "Use a saved preset list",
+        "description": "Copy the selected list to this controller.",
+        "data": {
+          "name": "Preset list"
+        }
       }
     },
     "error": {
@@ -352,10 +355,8 @@
       "empty_profile_name": "Enter a name.",
       "missing_profile_input": "A button or gesture required by this profile is unavailable on this controller.",
       "duplicate_sequence_name": "A sequence already uses this name.",
-      "overlapping_sequence": "This sequence can finish at the same time as another sequence with the same gestures. Use disjoint timing windows or change the gestures."
-    },
-    "abort": {
-      "controller_profile_unavailable": "This controller has no reusable model profile or editable button names."
+      "overlapping_sequence": "This sequence can finish at the same time as another sequence with the same gestures. Use disjoint timing windows or change the gestures.",
+      "invalid_light_preset": "Add at least one named preset. Each preset needs exactly one white temperature or colour."
     }
   },
   "selector": {

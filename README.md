@@ -45,8 +45,9 @@ Select a Home Assistant light, a Matter light, or a Zigbee2MQTT light or group a
 Under **Light settings**, select a discovered **Zigbee2MQTT light or group**
 by name or enter its MQTT topic in the same field.
 Leave the target fields empty to configure custom actions or use automation events.
-Change the default target under **Configure → Light settings**, or use
-**Find a Zigbee2MQTT light or group** to select a target by name.
+To browse a different bridge, edit **Zigbee2MQTT base topic** under **Light
+settings** and submit to refresh the target list. Select the target and
+submit again to save.
 
 See [Controllers](docs/controllers.md) for the default mappings and how to
 enter gesture values for a Home Assistant sensor.

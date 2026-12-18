@@ -34,6 +34,12 @@ that button's **Hold** gesture, and choose **Brighten continuously**,
 are available in the same editor. Custom actions under **Button actions**
 take precedence.
 
+On a Matter or Home Assistant light entity, double-press **Button (1)** for
+the next light preset or **Button (2)** for the previous one. A tunable-white
+target steps through the white entries. A target that reports colour support
+cycles through both whites and colours in one list. Custom gesture mappings
+can change either default.
+
 | Gesture | Default action with a light target |
 | --- | --- |
 | Single press | Toggle. This uses `multi_press_1`, `short_release` when the button also reports a long press, or `initial_press` on other momentary switches. |
@@ -73,6 +79,13 @@ or coolest temperature the light supports.
 These actions use the remote's default light target. To run a script or control other targets, choose **Custom Home Assistant
 actions** in the same editor. For Matter, **Controller profiles → Name a button** adds an optional label such as
 “Big red middle button” for use in gesture pickers.
+
+Under **Controller profiles → Light presets**, edit the ordered list. Set a
+white temperature in Kelvin or use the colour picker for each entry. Save a
+named copy and apply it to any other controller, regardless of model. A saved
+controller profile also includes its preset list. **Next light preset** and
+**Previous light preset** can be assigned to any gesture with a Matter or
+Home Assistant light entity as the target.
 
 Under **Gesture sequences**, add a sequence with two or more gesture blocks.
 Choose an action and arrange the blocks in order. **Wait at least** sets the

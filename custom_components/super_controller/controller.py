@@ -29,6 +29,15 @@ from homeassistant.helpers.script import SCRIPT_MODE_RESTART, Script
 from .const import DOMAIN, EVENT_ACTION, INPUT_ZHA, MATTER_LEVEL, RODRET_DOUBLE_ACTIONS
 from .entity_input import EntityInput
 from .gesture_sequence import GestureSequence, GestureSequenceMatcher
+from .light_presets import (
+    DEFAULT_LIGHT_PRESETS,
+    PRESET_DIRECTIONS,
+    LightPreset,
+    PresetValue,
+    current_preset,
+    nearest_preset,
+    target_presets,
+)
 from .profiles import DEFAULT_PROFILE, ControllerProfile
 from .zha_input import ZHA_EVENT, zha_gesture
 from .zigbee_light import SERVICE_ZIGBEE_MOVE, SERVICE_ZIGBEE_STOP, async_publish_light
@@ -111,6 +120,9 @@ class LightTarget:
         self.address = command_topic or entity_id
         self.lock = asyncio.Lock()
         self._hold: ActiveHold | None = None
+        self._preset_cursor: (
+            tuple[list[PresetValue], PresetValue | None, int] | None
+        ) = None
 
     async def async_handle(
         self, remote: RemoteController, action: str, payload: dict[str, Any]
@@ -122,6 +134,8 @@ class LightTarget:
 
             if action == "release":
                 await self._async_release(remote.entry_id)
+            elif action in PRESET_DIRECTIONS:
+                await self._async_cycle_light_presets(remote, PRESET_DIRECTIONS[action])
             elif action in _HOLDS:
                 await self._async_move(remote, _HOLDS[action])
             elif self.command_topic and action in _COLOR_HOLDS:
@@ -138,7 +152,40 @@ class LightTarget:
                 command := self._light_command(action, payload)
             ) is not None and await self._async_stop():
                 service, data = command
+                self._preset_cursor = None
                 await self._async_light_command(service, data)
+
+    async def _async_cycle_light_presets(
+        self, remote: RemoteController, direction: int
+    ) -> None:
+        """Apply one preset while preserving progress between state updates."""
+        if (
+            self.entity_id is None
+            or (state := self.hass.states.get(self.entity_id)) is None
+        ):
+            return
+        values, wrap = target_presets(remote.light_presets, state.attributes)
+        if not values:
+            return
+
+        current = current_preset(state.attributes)
+        cursor = self._preset_cursor
+        if cursor is not None and (values, current) == cursor[:2]:
+            index = cursor[2]
+        else:
+            index = nearest_preset(values, current) if current is not None else None
+        if index is None:
+            index = 0 if direction > 0 else len(values) - 1
+        else:
+            index += direction
+            index = index % len(values) if wrap else min(len(values) - 1, max(0, index))
+
+        value = values[index]
+        key = ATTR_COLOR_TEMP_KELVIN if isinstance(value, int) else "rgb_color"
+        if await self._async_stop() and await self._async_light_command(
+            "turn_on", {key: value}
+        ):
+            self._preset_cursor = (values, current, index)
 
     def _light_command(
         self, action: str, payload: dict[str, Any]
@@ -336,9 +383,7 @@ class LightTarget:
             if not await self._async_stop() and retry:
                 self._schedule_stop(hold, _STOP_RETRY_DELAY, retry=False)
 
-    async def _async_light_command(
-        self, service: str, data: dict[str, str | int]
-    ) -> None:
+    async def _async_light_command(self, service: str, data: dict[str, Any]) -> bool:
         try:
             if self.command_topic:
                 await self._async_publish(self._z2m_light_command(service, data))
@@ -351,6 +396,8 @@ class LightTarget:
                 )
         except (HomeAssistantError, TimeoutError) as err:
             _LOGGER.warning("light.%s failed for %s: %s", service, self.address, err)
+            return False
+        return True
 
     @staticmethod
     def _z2m_light_command(
@@ -416,6 +463,7 @@ class RemoteController:
         multi_click_actions: dict[str, dict[str, int | None]] | None = None,
         light_action_map: dict[str, str | None] | None = None,
         gesture_sequences: list[GestureSequence] | None = None,
+        light_presets: list[LightPreset] | None = None,
     ) -> None:
         self.hass = hass
         self.entry_id = entry_id
@@ -425,6 +473,9 @@ class RemoteController:
         self.model = model
         self.profile = profile
         self._light_action_map = light_action_map or {}
+        self.light_presets = (
+            tuple(light_presets) if light_presets is not None else DEFAULT_LIGHT_PRESETS
+        )
         self._sequence_matcher = (
             GestureSequenceMatcher(gesture_sequences) if gesture_sequences else None
         )
