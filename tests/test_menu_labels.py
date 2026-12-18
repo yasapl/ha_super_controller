@@ -4,6 +4,8 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.config_entries import OptionsFlowManager
+
 from custom_components.super_controller import config_flow
 from custom_components.super_controller.profiles import ControllerProfile
 
@@ -31,6 +33,25 @@ class MenuLabelsTest(IsolatedAsyncioTestCase):
         )
         multi = await self.flow.async_step_multi_click_menu()
         self.assertIn("multi_click", multi["menu_options"])
+
+    async def test_button_actions_opens_through_home_assistant_flow_manager(self):
+        manager = OptionsFlowManager(self.flow.hass)
+        entry = SimpleNamespace(data={"input_type": "entity"}, options={})
+        profile = ControllerProfile("test", {"Light": {"press": "on"}})
+        with (
+            patch.object(manager, "async_create_flow", return_value=self.flow),
+            patch.object(type(self.flow), "config_entry", entry),
+            patch.object(self.flow, "_async_input_profile", return_value=profile),
+        ):
+            root = await manager.async_init("controller")
+            flow_id = root["flow_id"]
+            menu = await manager.async_configure(
+                flow_id, {"next_step_id": "button_actions"}
+            )
+            self.assertIn("edit_gesture", menu["menu_options"])
+            await manager.async_configure(flow_id, {"next_step_id": "edit_gesture"})
+            action = await manager.async_configure(flow_id, {"gesture": "press"})
+            self.assertEqual(action["step_id"], "action_mode")
 
     async def test_profile_and_sequence_menus_return_labels_for_conditional_steps(self):
         entry = SimpleNamespace(data={"input_type": "matter"})

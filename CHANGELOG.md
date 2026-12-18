@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.7 · 2026-12-18
+
+### Fixes
+
+- Fix an error when opening **Button actions** in Home Assistant.
+
 ## v0.1.6 · 2026-12-18
 
 ### Light presets

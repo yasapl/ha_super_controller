@@ -1500,7 +1500,7 @@ class SuperControllerOptions(OptionsFlowWithReload):
         options = self.config_entry.options
         if options.get(CONF_HOLD_MATTER_LIGHTS) or options.get(CONF_HOLD_Z2M_TOPICS):
             menu["hold_targets"] = "Existing hold targets"
-        return self.async_show_menu(step_id="button_actions_menu", menu_options=menu)
+        return self.async_show_menu(step_id="button_actions", menu_options=menu)
 
     async def async_step_edit_gesture(
         self, user_input: dict[str, Any] | None = None
